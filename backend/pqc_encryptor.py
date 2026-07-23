@@ -113,31 +113,57 @@ class PQCEncryptor:
 # ─── Self-test when run directly ──────────────────────────────────────────────
 
 if __name__ == "__main__":
+    import os
+    os.environ["LIBOQS_PYTHON_FAULTHANDLER"] = "0"  # suppress the faulthandler info message
+
     enc = PQCEncryptor()
 
-    print("🔑 Generating Kyber-768 key pair...")
+    print("=" * 60)
+    print("  CRYSTALS-Kyber-768 — Post-Quantum KEM Demo")
+    print("  NIST FIPS 203 | Quantum Security: 184 bits")
+    print("=" * 60)
+
+    print("\n🔑 Step 1: Key Generation")
     keygen = enc.generate_keypair()
+    print(f"   Algorithm        : {keygen['algorithm']}")
+    print(f"   NIST standard    : {keygen['nist_standard']} (finalized Aug 2024)")
     print(f"   Key gen time     : {keygen['key_gen_time_ms']} ms")
-    print(f"   Public key size  : {keygen['public_key_size_bytes']} bytes  (RSA-2048 = 294 bytes)")
+    print(f"   Public key size  : {keygen['public_key_size_bytes']} bytes")
     print(f"   Secret key size  : {keygen['secret_key_size_bytes']} bytes")
-    print(f"   NIST standard    : {keygen['nist_standard']}")
-    print(f"   Quantum security : {keygen['quantum_security_bits']} bits  (RSA-2048 = 0 bits)")
-    assert keygen["public_key_size_bytes"] == 1184, "Kyber768 public key must be 1184 bytes"
+    print(f"   Quantum security : {keygen['quantum_security_bits']} bits ✅")
+    print(f"   Quantum safe     : {keygen['quantum_resistant']} ← Shor's Algorithm CANNOT break this")
+    assert keygen["public_key_size_bytes"] == 1184
     assert keygen["quantum_resistant"] is True
 
-    print(f"\n🔒 Encapsulating (generating shared secret)...")
+    print("\n🔒 Step 2: Encapsulation (Sender side)")
+    print("   What happens: sender generates a random shared secret")
+    print("   + a ciphertext that only the receiver can open")
     encap = enc.encapsulate()
-    print(f"   Encap time       : {encap['encapsulation_time_ms']} ms")
-    print(f"   Ciphertext size  : {encap['ciphertext_size_bytes']} bytes  (RSA-2048 = 256 bytes)")
-    print(f"   Shared secret    : {encap['shared_secret'][:32]}...")
-    assert encap["ciphertext_size_bytes"] == 1088, "Kyber768 ciphertext must be 1088 bytes"
+    print(f"   Encap time          : {encap['encapsulation_time_ms']} ms")
+    print(f"   Ciphertext size     : {encap['ciphertext_size_bytes']} bytes (sent over network)")
+    print(f"   Shared secret (hex) : {encap['shared_secret'][:40]}...")
+    print(f"   Shared secret size  : {encap['shared_secret_size_bytes']} bytes = AES-256 key")
+    print(f"   ⚠️  If attacker intercepts ciphertext → they CANNOT recover shared secret")
+    print(f"   ⚠️  Shor's Algorithm fails — no periodic structure in LWE lattice")
+    assert encap["ciphertext_size_bytes"] == 1088
 
-    print(f"\n🔓 Decapsulating (recovering shared secret)...")
+    print("\n🔓 Step 3: Decapsulation (Receiver side)")
+    print("   What happens: receiver uses secret key to recover the SAME shared secret")
+    print("   The shared secret was NEVER transmitted — only the ciphertext was")
     decap = enc.decapsulate(encap["ciphertext"])
-    print(f"   Decap time       : {decap['decapsulation_time_ms']} ms")
-    print(f"   Recovered secret : {decap['shared_secret'][:32]}...")
+    print(f"   Decap time          : {decap['decapsulation_time_ms']} ms")
+    print(f"   Recovered secret    : {decap['shared_secret'][:40]}...")
 
-    assert encap["shared_secret"] == decap["shared_secret"], \
-        "❌ Shared secrets do not match — decapsulation failed!"
-    print(f"\n✅ Shared secrets match — KEM round-trip verified")
-    print(f"✅ M4 complete — CRYSTALS-Kyber-768 encryptor working correctly")
+    match = encap["shared_secret"] == decap["shared_secret"]
+    print(f"\n{'✅' if match else '❌'} Secrets match: {match}")
+    print(f"   → Both parties now share the same 32-byte key")
+    print(f"   → They use it for AES-256 to encrypt actual transaction data")
+    print(f"   → A quantum attacker intercepting the ciphertext gets NOTHING")
+
+    assert match, "Shared secrets do not match — decapsulation failed!"
+
+    print("\n" + "=" * 60)
+    print("  VERDICT: QUANTUM SAFE ✅")
+    print("  RSA-2048 would be broken here. Kyber-768 is not.")
+    print("=" * 60)
+    print("\n✅ M4 complete — CRYSTALS-Kyber-768 encryptor working correctly")
