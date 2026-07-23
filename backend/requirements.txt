@@ -1,0 +1,7 @@
+flask>=3.0
+flask-cors>=4.0
+cryptography>=42.0
+liboqs-python>=0.10
+qiskit>=1.0
+qiskit-aer>=0.14
+reportlab>=4.0
