@@ -220,12 +220,93 @@ def attack_hybrid():
     return jsonify(simulator.simulate_hybrid_attack())
 
 
+@app.route("/api/attack/circuit", methods=["GET"])
+def attack_circuit():
+    """
+    Returns the Shor's Algorithm quantum circuit as a PNG image.
+    Frontend can display with <img src="/api/attack/circuit" />.
+    """
+    png_bytes = simulator.generate_circuit_diagram()
+    return send_file(
+        BytesIO(png_bytes),
+        mimetype="image/png",
+        as_attachment=False,
+        download_name="shors_circuit.png",
+    )
+
+
+@app.route("/api/keys/compare", methods=["GET"])
+def keys_compare():
+    """
+    Returns both RSA and Kyber public keys with full comparison metadata.
+    Frontend renders hex blocks side-by-side so the size difference is visible.
+    """
+    from cryptography.hazmat.primitives import serialization
+
+    # Export RSA public key as DER bytes → hex
+    rsa_pub_der = rsa_enc.public_key.public_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    kyber_pub_bytes = kyber_enc.public_key  # already raw bytes from liboqs
+
+    rsa_hex   = rsa_pub_der.hex()
+    kyber_hex = kyber_pub_bytes.hex()
+
+    size_ratio = round(len(kyber_pub_bytes) / len(rsa_pub_der), 1)
+
+    return jsonify({
+        "rsa": {
+            "algorithm": "RSA-2048",
+            "public_key_hex": rsa_hex,
+            "public_key_size_bytes": len(rsa_pub_der),
+            "key_size_bits": 2048,
+            "key_structure": (
+                "Modulus N = p × q (product of two secret primes) + "
+                "public exponent e = 65537. "
+                "Security relies on integer factorization hardness."
+            ),
+            "quantum_vulnerable": True,
+            "quantum_security_bits": 0,
+            "broken_by": "Shor's Algorithm — factors N in polynomial time on a quantum computer",
+            "nist_status": "Deprecated — not approved for post-quantum use",
+        },
+        "kyber": {
+            "algorithm": "CRYSTALS-Kyber-768",
+            "public_key_hex": kyber_hex,
+            "public_key_size_bytes": len(kyber_pub_bytes),
+            "key_structure": (
+                "Matrix A (public) + vector t = A·s + e where s is secret key and e is noise. "
+                "Security relies on Module-LWE: given A and t, finding s requires solving "
+                "a lattice problem — computationally infeasible classically and quantumly."
+            ),
+            "quantum_vulnerable": False,
+            "quantum_security_bits": 184,
+            "broken_by": "No known quantum algorithm — LWE has no exploitable periodic structure",
+            "nist_status": "NIST FIPS 203 — finalized August 2024",
+        },
+        "comparison": {
+            "size_ratio": f"{size_ratio}x (Kyber public key is {size_ratio}x larger)",
+            "rsa_size_bytes": len(rsa_pub_der),
+            "kyber_size_bytes": len(kyber_pub_bytes),
+            "size_overhead_bytes": len(kyber_pub_bytes) - len(rsa_pub_der),
+            "tradeoff": (
+                f"Kyber's key is {size_ratio}x larger than RSA's — an acceptable overhead "
+                "for complete quantum resistance. In a UPI transaction, this adds only "
+                f"{len(kyber_pub_bytes) - len(rsa_pub_der)} bytes per handshake — negligible."
+            ),
+            "verdict": "Size tradeoff is acceptable — quantum safety is worth it",
+        },
+    })
+
+
 @app.route("/api/benchmark", methods=["GET"])
 def benchmark():
     n = int(request.args.get("n", 100))
     n = min(n, 1000)  # cap at 1000
     engine = BenchmarkEngine()
     return jsonify(engine.run(n))
+
 
 
 @app.route("/api/scan", methods=["POST"])

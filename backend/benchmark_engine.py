@@ -56,11 +56,33 @@ class BenchmarkEngine:
         total_elapsed = (time.perf_counter() - start_total) * 1000
 
         def stats(lst: list[float]) -> dict:
+            n = len(lst)
+            sorted_lst = sorted(lst)
+            mean = statistics.mean(lst)
+            stdev = statistics.stdev(lst) if n > 1 else 0.0
+
+            def percentile(p: float) -> float:
+                idx = (p / 100) * (n - 1)
+                lo, hi = int(idx), min(int(idx) + 1, n - 1)
+                return round(sorted_lst[lo] + (idx - lo) * (sorted_lst[hi] - sorted_lst[lo]), 3)
+
+            # 95% confidence interval: mean ± 1.96 × (stdev / √n)
+            margin = 1.96 * (stdev / (n ** 0.5)) if n > 1 else 0.0
+
             return {
-                "mean": round(statistics.mean(lst), 3),
-                "min": round(min(lst), 3),
-                "max": round(max(lst), 3),
-                "stdev": round(statistics.stdev(lst), 3) if len(lst) > 1 else 0.0,
+                "mean":   round(mean, 3),
+                "median": percentile(50),
+                "min":    round(min(lst), 3),
+                "max":    round(max(lst), 3),
+                "stdev":  round(stdev, 3),
+                "p95":    percentile(95),
+                "p99":    percentile(99),
+                "confidence_interval_95": [
+                    round(mean - margin, 3),
+                    round(mean + margin, 3),
+                ],
+                "throughput_per_sec": round(1000 / mean, 1) if mean > 0 else 0,
+                "sample_size": n,
             }
 
         rsa_enc_stats = stats(rsa_metrics["encrypt_times"])
