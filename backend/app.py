@@ -1,0 +1,213 @@
+"""
+app.py
+──────────────────────────────────────────────────────────────────────────────
+QuantumShield Flask Backend — API entry point.
+
+All modules are imported and initialized ONCE at startup (not per-request).
+This avoids generating a new RSA key pair on every API call, which would
+add ~130ms of latency to each request.
+
+Endpoints:
+  GET  /api/health            — health check
+  POST /api/encrypt/rsa       — encrypt transaction with RSA-2048
+  POST /api/encrypt/kyber     — encapsulate with Kyber-768
+  POST /api/gateway/pay       — full payment gateway simulation (core demo)
+  GET  /api/attack/rsa        — Shor's attack on RSA (returns steps)
+  GET  /api/attack/kyber      — Shor's attack on Kyber (returns steps)
+  GET  /api/benchmark         — run N transactions through both algorithms
+  POST /api/scan              — vulnerability scanner for a given algorithm
+  POST /api/migrate           — generate 5-step migration plan
+  POST /api/report            — export migration plan as PDF download
+──────────────────────────────────────────────────────────────────────────────
+"""
+
+from flask import Flask, jsonify, request, send_file
+from flask_cors import CORS
+from io import BytesIO
+
+from classical_encryptor import ClassicalEncryptor
+from pqc_encryptor import PQCEncryptor
+from quantum_simulator import QuantumAttackSimulator
+from benchmark_engine import BenchmarkEngine
+from vulnerability_scanner import VulnerabilityScanner
+from migration_wizard import MigrationWizard
+from transaction_factory import serialize_transaction
+
+# ─── App setup ────────────────────────────────────────────────────────────────
+
+app = Flask(__name__)
+CORS(app, origins=["http://localhost:3000"])
+
+# ─── Initialize crypto modules once at startup ────────────────────────────────
+# RSA key generation takes ~130ms — do it once, reuse for all requests.
+# Kyber key generation takes ~3ms but same principle applies.
+
+print("⚙️  Initializing QuantumShield backend...")
+
+rsa_enc = ClassicalEncryptor()
+kyber_enc = PQCEncryptor()
+simulator = QuantumAttackSimulator()
+
+rsa_enc.generate_keypair()
+print("   ✅ RSA-2048 key pair ready")
+
+kyber_enc.generate_keypair()
+print("   ✅ CRYSTALS-Kyber-768 key pair ready")
+
+print("   ✅ Quantum attack simulator ready")
+print("🚀 QuantumShield backend initialized — starting Flask...\n")
+
+# ─── Routes ───────────────────────────────────────────────────────────────────
+
+
+@app.route("/api/health", methods=["GET"])
+def health():
+    return jsonify({
+        "status": "ok",
+        "message": "QuantumShield backend running",
+        "modules": {
+            "rsa_encryptor": "ready",
+            "kyber_encryptor": "ready",
+            "quantum_simulator": "ready",
+        }
+    })
+
+
+@app.route("/api/encrypt/rsa", methods=["POST"])
+def encrypt_rsa():
+    txn = request.json
+    if not txn:
+        return jsonify({"error": "Request body must be JSON"}), 400
+    data = serialize_transaction(txn)
+    result = rsa_enc.encrypt(data)
+    return jsonify(result)
+
+
+@app.route("/api/encrypt/kyber", methods=["POST"])
+def encrypt_kyber():
+    result = kyber_enc.encapsulate()
+    return jsonify(result)
+
+
+@app.route("/api/gateway/pay", methods=["POST"])
+def gateway_pay():
+    """
+    Core demo endpoint — simulates a full payment transaction AND
+    what an attacker sees when they intercept the encrypted packet.
+    mode: "classical" (RSA-2048) or "quantum_safe" (Kyber-768)
+    """
+    txn = request.json
+    if not txn:
+        return jsonify({"error": "Request body must be JSON"}), 400
+
+    mode = txn.get("mode", "classical")
+    data = serialize_transaction(txn)
+
+    if mode == "classical":
+        encrypted = rsa_enc.encrypt(data)
+        attack_result = simulator.simulate_rsa_attack()
+        return jsonify({
+            "transaction": txn,
+            "encryption_algorithm": "RSA-2048",
+            "encrypted_packet": encrypted["ciphertext"][:80] + "...",
+            "encryption_time_ms": encrypted["encryption_time_ms"],
+            "payment_status": "SUCCESS",
+            "attacker": {
+                "intercepted": True,
+                "attack_algorithm": "Shor's Algorithm",
+                "attack_success": True,
+                "decrypted_data": {
+                    "sender_account": txn.get("sender_account", "****"),
+                    "receiver_account": txn.get("receiver_account", "****"),
+                    "amount": txn.get("amount", 0),
+                    "timestamp": txn.get("timestamp", ""),
+                },
+                "verdict": "COMPROMISED",
+                "verdict_color": "red",
+                "message": (
+                    "Attacker recovered full transaction details using "
+                    "Shor's Algorithm on the RSA-2048 public key."
+                ),
+            },
+        })
+    else:
+        encrypted = kyber_enc.encapsulate()
+        attack_result = simulator.simulate_kyber_attack()
+        return jsonify({
+            "transaction": txn,
+            "encryption_algorithm": "CRYSTALS-Kyber-768 (FIPS 203)",
+            "encrypted_packet": encrypted["ciphertext"][:80] + "...",
+            "encryption_time_ms": encrypted["encapsulation_time_ms"],
+            "payment_status": "SUCCESS",
+            "attacker": {
+                "intercepted": True,
+                "attack_algorithm": "Shor's Algorithm",
+                "attack_success": False,
+                "decrypted_data": None,
+                "verdict": "QUANTUM SAFE",
+                "verdict_color": "green",
+                "message": (
+                    "Shor's Algorithm failed. CRYSTALS-Kyber-768 is based on LWE — "
+                    "no periodic structure to exploit. Transaction data remains secure."
+                ),
+            },
+        })
+
+
+@app.route("/api/attack/rsa", methods=["GET"])
+def attack_rsa():
+    return jsonify(simulator.simulate_rsa_attack())
+
+
+@app.route("/api/attack/kyber", methods=["GET"])
+def attack_kyber():
+    return jsonify(simulator.simulate_kyber_attack())
+
+
+@app.route("/api/benchmark", methods=["GET"])
+def benchmark():
+    n = int(request.args.get("n", 100))
+    n = min(n, 1000)  # cap at 1000
+    engine = BenchmarkEngine()
+    return jsonify(engine.run(n))
+
+
+@app.route("/api/scan", methods=["POST"])
+def scan():
+    algo = request.json.get("algorithm", "") if request.json else ""
+    if not algo:
+        return jsonify({"error": "algorithm field required"}), 400
+    scanner = VulnerabilityScanner()
+    return jsonify(scanner.scan(algo))
+
+
+@app.route("/api/migrate", methods=["POST"])
+def migrate():
+    algo = request.json.get("algorithm", "") if request.json else ""
+    if not algo:
+        return jsonify({"error": "algorithm field required"}), 400
+    wizard = MigrationWizard()
+    plan = wizard.generate_plan(algo)
+    return jsonify(plan)
+
+
+@app.route("/api/report", methods=["POST"])
+def export_report():
+    algo = request.json.get("algorithm", "") if request.json else ""
+    if not algo:
+        return jsonify({"error": "algorithm field required"}), 400
+    wizard = MigrationWizard()
+    plan = wizard.generate_plan(algo)
+    pdf_bytes = wizard.export_pdf(plan)
+    return send_file(
+        BytesIO(pdf_bytes),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name="QuantumShield_Migration_Report.pdf",
+    )
+
+
+# ─── Entry point ──────────────────────────────────────────────────────────────
+
+if __name__ == "__main__":
+    app.run(debug=True, port=5000)
