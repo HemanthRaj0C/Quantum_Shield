@@ -190,6 +190,100 @@ class QuantumAttackSimulator:
             ),
         }
 
+    def simulate_hybrid_attack(self) -> dict:
+        """
+        Simulates a quantum attack on the Hybrid (RSA + Kyber) encryption mode.
+
+        In hybrid mode both algorithms protect the same transaction.
+        Shor's cracks the RSA layer — but the Kyber shared secret is still
+        mathematically protected. The attacker only recovers half the picture.
+
+        This mirrors NIST SP 800-227 guidance: run PQC alongside classical
+        algorithms during the migration window.
+        """
+        steps = []
+
+        steps.append({
+            "step": 1,
+            "label": "Hybrid Layer Detected",
+            "detail": (
+                "Intercepted ciphertext contains TWO encryption layers: "
+                "Layer 1 = RSA-2048 (classical), Layer 2 = CRYSTALS-Kyber-768 (PQC). "
+                "This is the NIST SP 800-227 recommended hybrid migration strategy."
+            ),
+            "status": "processing",
+            "layer": None,
+        })
+
+        steps.append({
+            "step": 2,
+            "label": "Attacking Layer 1 — RSA-2048 with Shor's",
+            "detail": (
+                "Shor's Algorithm targets the RSA layer. "
+                "Period-finding circuit constructed for N = p × q. "
+                "Quantum Fourier Transform applied — period r recovered successfully."
+            ),
+            "status": "cracked",
+            "layer": "RSA-2048",
+        })
+
+        steps.append({
+            "step": 3,
+            "label": "RSA Layer Broken — Partial Data Exposed",
+            "detail": (
+                "RSA private key derived from factors p and q. "
+                "RSA-encrypted portion decrypted: sender metadata partially visible. "
+                "However, the transaction payload is still protected by the Kyber layer."
+            ),
+            "status": "cracked",
+            "layer": "RSA-2048",
+        })
+
+        steps.append({
+            "step": 4,
+            "label": "Attacking Layer 2 — Kyber-768",
+            "detail": (
+                "Shor's Algorithm searches for periodic structure in Kyber-768. "
+                "Module-LWE lattice has NO exploitable periodicity. "
+                "Attack fails — Kyber shared secret cannot be recovered."
+            ),
+            "status": "failed",
+            "layer": "Kyber-768",
+        })
+
+        steps.append({
+            "step": 5,
+            "label": "Hybrid Encryption Holds — Transaction Protected",
+            "detail": (
+                "RSA layer cracked but Kyber layer is intact. "
+                "Transaction data (amounts, accounts) encrypted under Kyber-derived AES-256 key — inaccessible. "
+                "This is exactly why hybrid mode is used during migration: Kyber acts as the safety net."
+            ),
+            "status": "safe",
+            "layer": "Kyber-768",
+        })
+
+        return {
+            "algorithm": "Shor's Algorithm",
+            "target": "Hybrid: RSA-2048 + CRYSTALS-Kyber-768",
+            "steps": steps,
+            "verdict": "PARTIALLY CRACKED — STILL SAFE",
+            "verdict_color": "orange",
+            "layer_results": {
+                "rsa": {"status": "CRACKED", "color": "red",   "algorithm": "RSA-2048"},
+                "kyber": {"status": "SECURE",  "color": "green", "algorithm": "Kyber-768"},
+            },
+            "explanation": (
+                "Hybrid mode runs RSA-2048 and Kyber-768 simultaneously on every transaction. "
+                "A quantum attacker can break the RSA layer using Shor's Algorithm — "
+                "but the Kyber layer remains unbreakable. "
+                "The actual transaction data is protected by a Kyber-derived AES-256 key "
+                "that the attacker cannot recover. "
+                "This is the NIST-recommended migration strategy: keep RSA for legacy "
+                "compatibility while Kyber provides quantum protection."
+            ),
+        }
+
     def _run_shors(self, N: int = 15, a: int = 7) -> list[int]:
         """
         Attempts to run Qiskit's Shor implementation on N.

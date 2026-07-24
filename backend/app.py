@@ -94,7 +94,7 @@ def gateway_pay():
     """
     Core demo endpoint — simulates a full payment transaction AND
     what an attacker sees when they intercept the encrypted packet.
-    mode: "classical" (RSA-2048) or "quantum_safe" (Kyber-768)
+    mode: "classical" (RSA-2048) | "quantum_safe" (Kyber-768) | "hybrid" (both)
     """
     txn = request.json
     if not txn:
@@ -105,7 +105,6 @@ def gateway_pay():
 
     if mode == "classical":
         encrypted = rsa_enc.encrypt(data)
-        attack_result = simulator.simulate_rsa_attack()
         return jsonify({
             "transaction": txn,
             "encryption_algorithm": "RSA-2048",
@@ -130,9 +129,61 @@ def gateway_pay():
                 ),
             },
         })
-    else:
+
+    elif mode == "hybrid":
+        # Both algorithms run simultaneously on the same transaction
+        rsa_result   = rsa_enc.encrypt(data)
+        kyber_result = kyber_enc.encapsulate()
+        attack_result = simulator.simulate_hybrid_attack()
+        total_time = round(
+            rsa_result["encryption_time_ms"] + kyber_result["encapsulation_time_ms"], 3
+        )
+        return jsonify({
+            "transaction": txn,
+            "encryption_algorithm": "Hybrid: RSA-2048 + CRYSTALS-Kyber-768",
+            "encryption_layers": {
+                "layer_1": {
+                    "algorithm": "RSA-2048",
+                    "role": "Legacy compatibility — broken by quantum",
+                    "encrypted_packet": rsa_result["ciphertext"][:60] + "...",
+                    "time_ms": rsa_result["encryption_time_ms"],
+                    "status": "CRACKED by Shor's Algorithm",
+                    "status_color": "red",
+                },
+                "layer_2": {
+                    "algorithm": "CRYSTALS-Kyber-768 (FIPS 203)",
+                    "role": "Quantum protection — the real security",
+                    "ciphertext": kyber_result["ciphertext"][:60] + "...",
+                    "shared_secret": kyber_result["shared_secret"][:32] + "...",
+                    "time_ms": kyber_result["encapsulation_time_ms"],
+                    "status": "SECURE — Shor's failed",
+                    "status_color": "green",
+                },
+            },
+            "total_encryption_time_ms": total_time,
+            "payment_status": "SUCCESS",
+            "attacker": {
+                "intercepted": True,
+                "attack_algorithm": "Shor's Algorithm",
+                "attack_success": False,
+                "rsa_layer_cracked": True,
+                "kyber_layer_cracked": False,
+                "decrypted_data": None,
+                "verdict": "PARTIALLY CRACKED — STILL SAFE",
+                "verdict_color": "orange",
+                "message": (
+                    "RSA layer broken — but Kyber-768 layer holds. "
+                    "Transaction amount and account numbers are protected by "
+                    "Kyber-derived AES-256 key that cannot be recovered. "
+                    "Hybrid mode: the safety net works."
+                ),
+                "steps": attack_result["steps"],
+            },
+            "nist_reference": "NIST SP 800-227 — hybrid key establishment recommended during PQC migration",
+        })
+
+    else:  # quantum_safe
         encrypted = kyber_enc.encapsulate()
-        attack_result = simulator.simulate_kyber_attack()
         return jsonify({
             "transaction": txn,
             "encryption_algorithm": "CRYSTALS-Kyber-768 (FIPS 203)",
@@ -162,6 +213,11 @@ def attack_rsa():
 @app.route("/api/attack/kyber", methods=["GET"])
 def attack_kyber():
     return jsonify(simulator.simulate_kyber_attack())
+
+
+@app.route("/api/attack/hybrid", methods=["GET"])
+def attack_hybrid():
+    return jsonify(simulator.simulate_hybrid_attack())
 
 
 @app.route("/api/benchmark", methods=["GET"])
