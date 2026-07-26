@@ -115,6 +115,16 @@ const inputStyle: React.CSSProperties = {
   color: "var(--text-primary)", fontSize: "14px", outline: "none",
 };
 
+async function safeFetchJson(url: string, options?: RequestInit) {
+  const res = await fetch(url, options);
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    throw new Error(`Server response error (${res.status}): ${text.substring(0, 100)}`);
+  }
+}
+
 export default function GatewayPage() {
   const [activeTab, setActiveTab]       = useState<"laptop" | "mobile">("laptop");
   const [payMethod, setPayMethod]       = useState<PayMethod>("card");
@@ -162,8 +172,8 @@ export default function GatewayPage() {
       setQrLoading(true);
       try {
         const [sessionRes, ipRes] = await Promise.all([
-          fetch("/api/session/create", { method: "POST" }).then((r) => r.json()),
-          fetch("/api/system/ip").then((r) => r.json()).catch(() => ({ local_ip: "localhost" })),
+          safeFetchJson("/api/session/create", { method: "POST" }),
+          safeFetchJson("/api/system/ip").catch(() => ({ local_ip: "localhost" })),
         ]);
 
         setSessionId(sessionRes.session_id);
@@ -267,13 +277,10 @@ export default function GatewayPage() {
         status: "completed",
       };
 
-      const apiPromise = fetch("/api/gateway/pay", {
+      const apiPromise = safeFetchJson("/api/gateway/pay", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-      }).then((r) => {
-        if (!r.ok) throw new Error(`Server error: ${r.status}`);
-        return r.json();
       });
 
       for (let i = 0; i < stepDurations.length; i++) {
