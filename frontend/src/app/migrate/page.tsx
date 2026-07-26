@@ -272,15 +272,16 @@ function MigrateContent() {
               ) : (
                 <div style={{ fontFamily: "monospace", fontSize: "12px", background: "rgba(0,0,0,0.5)", borderRadius: "10px", padding: "16px", border: "1px solid var(--border)", lineHeight: "1.7" }}>
                   <div style={{ color: "#ef4444", marginBottom: "8px" }}>
-                    // BEFORE — Vulnerable Classical RSA<br />
-                    const crypto = require(&apos;crypto&apos;);<br />
-                    const { publicKey, privateKey } = crypto.generateKeyPairSync(&apos;rsa&apos;, &#123; modulusLength: 2048 &#125;);
+                    {"// BEFORE — Vulnerable Classical RSA"}<br />
+                    {"const crypto = require('crypto');"}<br />
+                    {"const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });"}
                   </div>
                   <div style={{ color: "#22c55e" }}>
-                    // AFTER — 1-Line QuantumShield Drop-in (Kyber-768)<br />
-                    const &#123; QuantumShield &#125; = require(&apos;quantumshield-pqc&apos;);<br />
-                    const { publicKey, secretKey } = QuantumShield.generateKeypair();
+                    {"// AFTER — 1-Line QuantumShield Drop-in (Kyber-768)"}<br />
+                    {"const { publicKey, secretKey } = QuantumShield.generateKeypair();"}
                   </div>
+
+
                 </div>
               )}
 

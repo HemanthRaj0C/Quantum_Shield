@@ -8,11 +8,13 @@ import { useState } from "react";
 const navItems = [
   { href: "/",          label: "Home" },
   { href: "/gateway",   label: "Payment Gateway" },
+  { href: "/live",      label: "Live QR Demo" },
   { href: "/attack",    label: "Attack Simulator" },
   { href: "/benchmark", label: "Benchmark" },
   { href: "/scanner",   label: "Scanner" },
   { href: "/migrate",   label: "Migration" },
 ];
+
 
 export default function Navbar() {
   const pathname = usePathname();
