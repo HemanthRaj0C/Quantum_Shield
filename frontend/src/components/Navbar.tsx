@@ -6,8 +6,8 @@ import { Shield } from "lucide-react";
 
 const navItems = [
   { href: "/",          label: "Home" },
-  { href: "/gateway",   label: "Payment Gateway" },
-  { href: "/live",      label: "Live Interceptor" },
+  { href: "/gateway",   label: "Live Gateway & Interceptor" },
+  { href: "/mechanics", label: "Crypto Mechanics" },
   { href: "/attack",    label: "Attack Visualizer" },
   { href: "/benchmark", label: "Benchmarks" },
   { href: "/migrate",   label: "Migration Hub" },
