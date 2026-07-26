@@ -1,10 +1,27 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import {
-  Zap, Shield, AlertTriangle, CheckCircle,
-  XCircle, Cpu, Lock, Play, RefreshCw, Loader2, Award, ShieldAlert, ShieldCheck
+  Zap,
+  Shield,
+  AlertTriangle,
+  CheckCircle,
+  XCircle,
+  Cpu,
+  Lock,
+  Play,
+  RefreshCw,
+  Loader2,
+  Award,
+  ShieldAlert,
+  ShieldCheck,
+  ArrowRight,
+  ChevronRight,
+  Search,
+  BarChart3,
+  Layers,
 } from "lucide-react";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
@@ -19,267 +36,82 @@ interface AttackStep {
 interface AttackResult {
   algorithm: string;
   target: string;
+  demonstration_n?: number;
+  factors_found?: number[];
   steps: AttackStep[];
   verdict: string;
   verdict_color: string;
   explanation: string;
-  factors_found?: number[];
   simulation_time_ms?: number;
 }
 
-/* ─── Step icon ─────────────────────────────────────────────────────────── */
-function StepIcon({ status, index, visible }: { status?: string; index: number; visible: boolean }) {
-  if (!visible) return (
-    <div style={{ width: "28px", height: "28px", borderRadius: "50%", border: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-      <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700 }}>{index + 1}</span>
-    </div>
-  );
-
-  const color =
-    status === "cracked"    ? "#ef4444"
-    : status === "failed"   ? "#22c55e"
-    : status === "safe"     ? "#22c55e"
-    : status === "processing"? "#06b6d4"
-    : "#06b6d4";
-
-  const Icon =
-    status === "cracked"    ? XCircle
-    : status === "failed"   ? CheckCircle
-    : status === "safe"     ? Shield
-    : status === "processing"? Cpu
-    : CheckCircle;
-
-  return (
-    <div style={{ width: "28px", height: "28px", borderRadius: "50%", background: `${color}22`, border: `1.5px solid ${color}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, animation: "fade-up 0.4s ease both" }}>
-      <Icon size={14} color={color} />
-    </div>
-  );
-}
-
-/* ─── Attack Panel ──────────────────────────────────────────────────────── */
-function AttackPanel({
-  title,
-  subtitle,
-  accentColor,
-  result,
-  loading,
-  visibleSteps,
-  verdictVisible,
-  circuitUrl,
-}: {
-  title: string;
-  subtitle: string;
-  accentColor: string;
-  result: AttackResult | null;
-  loading: boolean;
-  visibleSteps: number;
-  verdictVisible: boolean;
-  circuitUrl?: string;
-}) {
-  return (
-    <div
-      className="glass"
-      style={{
-        padding: "28px",
-        border: `1px solid ${accentColor}33`,
-        display: "flex",
-        flexDirection: "column",
-        gap: "16px",
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
-            {accentColor === "#ef4444"
-              ? <AlertTriangle size={18} color={accentColor} />
-              : <Shield size={18} color={accentColor} />}
-            <span style={{ fontWeight: 800, fontSize: "16px", color: accentColor }}>{title}</span>
-          </div>
-          <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>{subtitle}</p>
-        </div>
-        {loading && <Loader2 size={18} color={accentColor} style={{ animation: "spin 0.7s linear infinite", flexShrink: 0 }} />}
-      </div>
-
-      {!result && !loading && (
-        <div style={{ padding: "32px 0", textAlign: "center", color: "var(--text-muted)" }}>
-          <Cpu size={32} style={{ margin: "0 auto 12px", opacity: 0.25 }} />
-          <p style={{ fontSize: "13px" }}>Click &quot;Run Quantum Attacks&quot; to simulate</p>
-        </div>
-      )}
-
-      {(loading || result) && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-          {(result?.steps ?? []).map((step, i) => {
-            const visible = i < visibleSteps;
-            const stepColor =
-              step.status === "cracked"     ? "#ef4444"
-              : step.status === "failed"    ? "#22c55e"
-              : step.status === "safe"      ? "#22c55e"
-              : step.status === "processing"? "#06b6d4"
-              : "#06b6d4";
-
-            return (
-              <div
-                key={step.step}
-                style={{
-                  display: "flex",
-                  gap: "12px",
-                  alignItems: "flex-start",
-                  opacity: visible ? 1 : 0.2,
-                  transition: "opacity 0.4s ease",
-                }}
-              >
-                <StepIcon status={step.status} index={i} visible={visible} />
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
-                    <span style={{ fontWeight: 700, fontSize: "13px", color: visible ? stepColor : "var(--text-muted)" }}>
-                      {step.label}
-                    </span>
-                    {step.layer && visible && (
-                      <span style={{ fontSize: "10px", padding: "2px 7px", borderRadius: "9999px", background: `${stepColor}20`, color: stepColor, fontWeight: 600 }}>
-                        {step.layer}
-                      </span>
-                    )}
-                  </div>
-                  <p style={{ fontSize: "12px", color: "var(--text-secondary)", lineHeight: "1.6" }}>
-                    {visible ? step.detail : "Waiting..."}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {verdictVisible && result && (
-        <div
-          style={{
-            padding: "16px 20px",
-            borderRadius: "12px",
-            background: `${accentColor}12`,
-            border: `1px solid ${accentColor}44`,
-            animation: "fade-up 0.5s ease both",
-            marginTop: "4px",
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              {accentColor === "#ef4444" ? <ShieldAlert size={18} color="#ef4444" /> : <ShieldCheck size={18} color="#22c55e" />}
-              <span style={{ fontWeight: 800, fontSize: "16px", color: accentColor }}>
-                {result.verdict}
-              </span>
-            </div>
-            {result.simulation_time_ms && (
-              <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
-                {result.simulation_time_ms}ms
-              </span>
-            )}
-          </div>
-          <p style={{ fontSize: "12px", color: "var(--text-secondary)", lineHeight: "1.6", marginBottom: result.factors_found ? "10px" : 0 }}>
-            {result.explanation}
-          </p>
-          {result.factors_found && (
-            <div style={{ marginTop: "10px", padding: "8px 12px", borderRadius: "8px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)" }}>
-              <span style={{ fontSize: "12px", color: "#ef4444", fontWeight: 600 }}>
-                N=15 → Factors found: [{result.factors_found.join(", ")}] — same algorithm scales to 617-digit RSA
-              </span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {verdictVisible && circuitUrl && (
-        <div>
-          <p style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "10px", display: "flex", alignItems: "center", gap: "6px" }}>
-            <Cpu size={14} color="var(--cyan)" /> Actual Qiskit Circuit (Shor&apos;s Period-Finding)
-          </p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={circuitUrl}
-            alt="Shor's Algorithm Quantum Circuit"
-            style={{
-              width: "100%",
-              borderRadius: "10px",
-              border: "1px solid rgba(6,182,212,0.2)",
-            }}
-          />
-          <p style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "8px", lineHeight: "1.6" }}>
-            8-qubit circuit: 4 counting qubits (superposition via Hadamard) + 4 work qubits (modular exponentiation 7ˣ mod 15) + iQFT → period r=4 → factors 3×5. Scales to ~4000 qubits for RSA-2048.
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
+const PRESET_NUMBERS = [15, 21, 33, 35, 55];
 
 export default function AttackPage() {
+  const [selectedN, setSelectedN] = useState<number>(15);
+  const [customN, setCustomN] = useState<string>("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const [rsaResult, setRsaResult] = useState<AttackResult | null>(null);
   const [kyberResult, setKyberResult] = useState<AttackResult | null>(null);
-  const [rsaVisible, setRsaVisible]   = useState(0);
-  const [kyberVisible, setKyberVisible] = useState(0);
-  const [rsaVerdict, setRsaVerdict]   = useState(false);
-  const [kyberVerdict, setKyberVerdict] = useState(false);
-  const [error, setError]             = useState<string | null>(null);
-  const [circuitUrl, setCircuitUrl]   = useState<string | null>(null);
-  const [done, setDone]               = useState(false);
 
-  async function runAttacks() {
+  // Stepper positions (1 to 5)
+  const [rsaStep, setRsaStep] = useState<number>(1);
+  const [kyberStep, setKyberStep] = useState<number>(1);
+
+  const [circuitUrl, setCircuitUrl] = useState<string | null>(null);
+
+  async function startAttack(nVal?: number) {
+    const targetN = nVal || (customN ? parseInt(customN, 10) : selectedN) || 15;
     setLoading(true);
+    setError(null);
     setRsaResult(null);
     setKyberResult(null);
-    setRsaVisible(0);
-    setKyberVisible(0);
-    setRsaVerdict(false);
-    setKyberVerdict(false);
-    setError(null);
-    setDone(false);
+    setRsaStep(1);
+    setKyberStep(1);
     setCircuitUrl(null);
 
     try {
       const [rsaData, kyberData] = await Promise.all([
-        fetch("/api/attack/rsa").then((r) => r.json()),
-        fetch("/api/attack/kyber").then((r) => r.json()),
+        fetch(`/api/attack/rsa?n=${targetN}`).then((r) => {
+          if (!r.ok) throw new Error("Failed to fetch RSA attack simulation");
+          return r.json();
+        }),
+        fetch("/api/attack/kyber").then((r) => {
+          if (!r.ok) throw new Error("Failed to fetch Kyber attack simulation");
+          return r.json();
+        }),
       ]);
 
       setRsaResult(rsaData);
       setKyberResult(kyberData);
-
-      const rsaSteps   = rsaData.steps.length;
-      const kyberSteps = kyberData.steps.length;
-      const maxSteps   = Math.max(rsaSteps, kyberSteps);
-
-      for (let i = 1; i <= maxSteps; i++) {
-        await new Promise((r) => setTimeout(r, 700));
-        if (i <= rsaSteps)   setRsaVisible(i);
-        if (i <= kyberSteps) setKyberVisible(i);
-      }
-
-      await new Promise((r) => setTimeout(r, 500));
-      setRsaVerdict(true);
-      await new Promise((r) => setTimeout(r, 300));
-      setKyberVerdict(true);
-
       setCircuitUrl("/api/attack/circuit");
-      setDone(true);
-    } catch {
-      setError("Could not reach backend. Make sure Flask is running on port 5000.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error executing quantum attack");
     } finally {
       setLoading(false);
     }
   }
 
-  function reset() {
+  function handleNextRsaStep() {
+    if (rsaStep < 5) setRsaStep((prev) => prev + 1);
+  }
+
+  function handleNextKyberStep() {
+    if (kyberStep < 5) setKyberStep((prev) => prev + 1);
+  }
+
+  function resetAll() {
     setRsaResult(null);
     setKyberResult(null);
-    setRsaVisible(0);
-    setKyberVisible(0);
-    setRsaVerdict(false);
-    setKyberVerdict(false);
+    setRsaStep(1);
+    setKyberStep(1);
     setError(null);
     setCircuitUrl(null);
-    setDone(false);
   }
+
+  const bothFinished = rsaStep === 5 && kyberStep === 5 && rsaResult && kyberResult;
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
@@ -288,31 +120,86 @@ export default function AttackPage() {
       {/* Header */}
       <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "48px 24px 32px" }}>
         <div className="badge badge-red" style={{ marginBottom: "16px", background: "rgba(239,68,68,0.1)", color: "#ef4444", border: "1px solid rgba(239,68,68,0.3)" }}>
-          <AlertTriangle size={12} /> Quantum Attack Simulator
+          <AlertTriangle size={12} /> Step-by-Step Quantum Attack Visualizer
         </div>
-        <h1 style={{ fontSize: "clamp(28px,4vw,44px)", marginBottom: "12px" }}>
+        <h1 style={{ fontSize: "clamp(28px, 4vw, 44px)", marginBottom: "12px" }}>
           Shor&apos;s Algorithm vs Modern Encryption
         </h1>
-        <p style={{ color: "var(--text-secondary)", fontSize: "16px", maxWidth: "600px", lineHeight: "1.6" }}>
-          Watch Shor&apos;s Algorithm attack RSA-2048 and Kyber-768 simultaneously.
-          One breaks. One holds. See the actual quantum circuit.
+        <p style={{ color: "var(--text-secondary)", fontSize: "16px", maxWidth: "680px", lineHeight: "1.6" }}>
+          Execute Shor&apos;s Algorithm step-by-step against RSA and Kyber-768.
+          Select a composite modulus target $N$, advance through quantum period-finding phases, and inspect the real Qiskit circuit diagram.
         </p>
 
-        <div style={{ display: "flex", gap: "12px", marginTop: "28px", flexWrap: "wrap" }}>
-          <button
-            onClick={runAttacks}
-            disabled={loading}
-            className="btn-primary"
-          >
-            {loading
-              ? <><Loader2 size={18} style={{ animation: "spin 0.7s linear infinite" }} /> Simulating...</>
-              : <><Play size={18} /> Run Quantum Attacks</>}
-          </button>
-          {done && (
-            <button onClick={reset} className="btn-outline">
-              <RefreshCw size={16} /> Run Again
+        {/* Dynamic Target N Controls */}
+        <div style={{ marginTop: "28px", display: "flex", flexDirection: "column", gap: "16px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+            <span style={{ fontSize: "13px", color: "var(--text-muted)", fontWeight: 600 }}>
+              Target RSA Composite Modulus (N = p × q):
+            </span>
+            {PRESET_NUMBERS.map((n) => {
+              const active = selectedN === n && !customN;
+              return (
+                <button
+                  key={n}
+                  onClick={() => {
+                    setSelectedN(n);
+                    setCustomN("");
+                    startAttack(n);
+                  }}
+                  disabled={loading}
+                  style={{
+                    padding: "6px 14px",
+                    borderRadius: "8px",
+                    fontSize: "13px",
+                    fontWeight: 700,
+                    border: `1px solid ${active ? "var(--cyan)" : "var(--border)"}`,
+                    background: active ? "var(--cyan-glow)" : "rgba(255,255,255,0.02)",
+                    color: active ? "var(--cyan)" : "var(--text-secondary)",
+                    cursor: "pointer",
+                  }}
+                >
+                  N = {n}
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ display: "flex", gap: "12px", alignItems: "center", maxWidth: "560px" }}>
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              placeholder="Or enter custom composite N (e.g. 1517, 21, 35)..."
+              value={customN}
+              onChange={(e) => setCustomN(e.target.value.replace(/[^0-9]/g, ""))}
+              style={{
+                flex: 1,
+                padding: "11px 16px",
+                borderRadius: "10px",
+                border: "1px solid var(--border)",
+                background: "rgba(15, 22, 41, 0.8)",
+                color: "#fff",
+                fontSize: "14px",
+                fontFamily: "monospace",
+                outline: "none",
+                transition: "all 0.2s",
+                boxShadow: customN ? "0 0 12px rgba(6,182,212,0.2)" : "none",
+                borderColor: customN ? "var(--cyan)" : "var(--border)",
+              }}
+            />
+            <button
+              onClick={() => startAttack()}
+              disabled={loading}
+              className="btn-primary"
+              style={{ padding: "11px 22px", borderRadius: "10px" }}
+            >
+              {loading ? (
+                <><Loader2 size={16} style={{ animation: "spin 0.7s linear infinite" }} /> Executing...</>
+              ) : (
+                <><Play size={16} /> Execute Attack</>
+              )}
             </button>
-          )}
+          </div>
         </div>
 
         {error && (
@@ -322,115 +209,280 @@ export default function AttackPage() {
         )}
       </div>
 
-      {/* Split panel */}
-      <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 24px 32px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px" }}>
-        <AttackPanel
-          title="RSA-2048"
-          subtitle="Shor's Algorithm — factoring N = p × q"
-          accentColor="#ef4444"
-          result={rsaResult}
-          loading={loading}
-          visibleSteps={rsaVisible}
-          verdictVisible={rsaVerdict}
-          circuitUrl={circuitUrl ?? undefined}
-        />
-        <AttackPanel
-          title="CRYSTALS-Kyber-768"
-          subtitle="Shor's Algorithm — LWE lattice attack attempt"
-          accentColor="#22c55e"
-          result={kyberResult}
-          loading={loading}
-          visibleSteps={kyberVisible}
-          verdictVisible={kyberVerdict}
-        />
+      {/* Main Split Panels */}
+      <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 24px 40px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px" }}>
+
+        {/* LEFT PANEL — RSA Attack Stepper */}
+        <div className="glass" style={{ padding: "28px", border: "1px solid rgba(239,68,68,0.3)", display: "flex", flexDirection: "column", gap: "20px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <AlertTriangle size={18} color="#ef4444" />
+                <h3 style={{ fontSize: "18px", fontWeight: 800, color: "#ef4444" }}>RSA-{rsaResult?.demonstration_n || selectedN} Attack Panel</h3>
+              </div>
+              <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
+                Shor&apos;s Algorithm Period-Finding Execution
+              </p>
+            </div>
+            {rsaResult && (
+              <span className="badge" style={{ background: "rgba(239,68,68,0.15)", color: "#ef4444", border: "1px solid rgba(239,68,68,0.3)" }}>
+                Step {rsaStep} of 5
+              </span>
+            )}
+          </div>
+
+          {!rsaResult && !loading && (
+            <div style={{ padding: "48px 0", textAlign: "center", color: "var(--text-muted)" }}>
+              <Cpu size={36} style={{ margin: "0 auto 12px", opacity: 0.3 }} />
+              <p style={{ fontSize: "14px", fontWeight: 600 }}>Ready for Execution</p>
+              <p style={{ fontSize: "12px", marginTop: "4px" }}>Select a composite target N above and click &quot;Execute Attack&quot;</p>
+            </div>
+          )}
+
+          {rsaResult && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              {rsaResult.steps.map((step, i) => {
+                const stepNum = i + 1;
+                const isUnlocked = stepNum <= rsaStep;
+                const isCurrent = stepNum === rsaStep;
+
+                return (
+                  <div
+                    key={step.step}
+                    style={{
+                      padding: "16px",
+                      borderRadius: "12px",
+                      background: isUnlocked ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)",
+                      border: `1px solid ${isUnlocked ? "rgba(239,68,68,0.3)" : "var(--border)"}`,
+                      opacity: isUnlocked ? 1 : 0.4,
+                      transition: "all 0.3s ease",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "6px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                        <div style={{ width: "24px", height: "24px", borderRadius: "50%", background: isUnlocked ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.05)", border: `1px solid ${isUnlocked ? "#ef4444" : "var(--border)"}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                          <span style={{ fontSize: "11px", fontWeight: 800, color: isUnlocked ? "#ef4444" : "var(--text-muted)" }}>{step.step}</span>
+                        </div>
+                        <span style={{ fontWeight: 700, fontSize: "14px", color: isUnlocked ? "#fff" : "var(--text-muted)" }}>
+                          {step.label}
+                        </span>
+                      </div>
+                      {isUnlocked && stepNum < rsaStep && (
+                        <CheckCircle size={16} color="#22c55e" />
+                      )}
+                    </div>
+
+                    <p style={{ fontSize: "13px", color: isUnlocked ? "var(--text-secondary)" : "var(--text-muted)", lineHeight: "1.6", marginTop: "4px" }}>
+                      {isUnlocked ? step.detail : "Step locked — advance to unlock."}
+                    </p>
+
+                    {/* Step 2 Special Feature: Render actual Qiskit Circuit diagram */}
+                    {stepNum === 2 && isUnlocked && circuitUrl && (
+                      <div style={{ marginTop: "14px", animation: "fade-up 0.4s ease both" }}>
+                        <p style={{ fontSize: "11px", fontWeight: 700, color: "var(--cyan)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "8px", display: "flex", alignItems: "center", gap: "6px" }}>
+                          <Cpu size={14} /> Actual Qiskit Shor Circuit Output (8-Qubit Model)
+                        </p>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={circuitUrl}
+                          alt="Qiskit Quantum Circuit"
+                          style={{ width: "100%", borderRadius: "8px", border: "1px solid rgba(6,182,212,0.3)" }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {/* Next Step Button for RSA */}
+              {rsaStep < 5 ? (
+                <button
+                  onClick={handleNextRsaStep}
+                  style={{
+                    width: "100%",
+                    padding: "12px",
+                    borderRadius: "10px",
+                    background: "rgba(239,68,68,0.15)",
+                    border: "1px solid #ef444466",
+                    color: "#ef4444",
+                    fontWeight: 700,
+                    fontSize: "13px",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "8px",
+                  }}
+                >
+                  Advance RSA to Step {rsaStep + 1} <ChevronRight size={16} />
+                </button>
+              ) : (
+                <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)", marginTop: "8px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "8px" }}>
+                    <ShieldAlert size={22} color="#ef4444" />
+                    <span style={{ fontSize: "15px", fontWeight: 800, color: "#ef4444" }}>
+                      RSA-{rsaResult.demonstration_n} BROKEN IN 5 STEPS
+                    </span>
+                  </div>
+                  <p style={{ fontSize: "13px", color: "var(--text-secondary)", lineHeight: "1.6" }}>
+                    Prime factors [{rsaResult.factors_found?.join(", ")}] derived automatically by Shor&apos;s algorithm. Private key recovered.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT PANEL — Kyber Attack Stepper */}
+        <div className="glass" style={{ padding: "28px", border: "1px solid rgba(34,197,94,0.3)", display: "flex", flexDirection: "column", gap: "20px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <Shield size={18} color="#22c55e" />
+                <h3 style={{ fontSize: "18px", fontWeight: 800, color: "#22c55e" }}>CRYSTALS-Kyber-768 Panel</h3>
+              </div>
+              <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
+                Module-LWE Lattice Shor&apos;s Resistance Evaluation
+              </p>
+            </div>
+            {kyberResult && (
+              <span className="badge" style={{ background: "rgba(34,197,94,0.15)", color: "#22c55e", border: "1px solid rgba(34,197,94,0.3)" }}>
+                Step {kyberStep} of 5
+              </span>
+            )}
+          </div>
+
+          {!kyberResult && !loading && (
+            <div style={{ padding: "48px 0", textAlign: "center", color: "var(--text-muted)" }}>
+              <Shield size={36} style={{ margin: "0 auto 12px", opacity: 0.3 }} />
+              <p style={{ fontSize: "14px", fontWeight: 600 }}>Ready for Resistance Check</p>
+              <p style={{ fontSize: "12px", marginTop: "4px" }}>Click &quot;Execute Attack&quot; to test Kyber-768 lattice immunity</p>
+            </div>
+          )}
+
+          {kyberResult && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              {kyberResult.steps.map((step, i) => {
+                const stepNum = i + 1;
+                const isUnlocked = stepNum <= kyberStep;
+
+                return (
+                  <div
+                    key={step.step}
+                    style={{
+                      padding: "16px",
+                      borderRadius: "12px",
+                      background: isUnlocked ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)",
+                      border: `1px solid ${isUnlocked ? "rgba(34,197,94,0.3)" : "var(--border)"}`,
+                      opacity: isUnlocked ? 1 : 0.4,
+                      transition: "all 0.3s ease",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "6px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                        <div style={{ width: "24px", height: "24px", borderRadius: "50%", background: isUnlocked ? "rgba(34,197,94,0.2)" : "rgba(255,255,255,0.05)", border: `1px solid ${isUnlocked ? "#22c55e" : "var(--border)"}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                          <span style={{ fontSize: "11px", fontWeight: 800, color: isUnlocked ? "#22c55e" : "var(--text-muted)" }}>{step.step}</span>
+                        </div>
+                        <span style={{ fontWeight: 700, fontSize: "14px", color: isUnlocked ? "#fff" : "var(--text-muted)" }}>
+                          {step.label}
+                        </span>
+                      </div>
+                      {isUnlocked && stepNum < kyberStep && (
+                        <CheckCircle size={16} color="#22c55e" />
+                      )}
+                    </div>
+
+                    <p style={{ fontSize: "13px", color: isUnlocked ? "var(--text-secondary)" : "var(--text-muted)", lineHeight: "1.6", marginTop: "4px" }}>
+                      {isUnlocked ? step.detail : "Step locked — advance to unlock."}
+                    </p>
+                  </div>
+                );
+              })}
+
+              {/* Next Step Button for Kyber */}
+              {kyberStep < 5 ? (
+                <button
+                  onClick={handleNextKyberStep}
+                  style={{
+                    width: "100%",
+                    padding: "12px",
+                    borderRadius: "10px",
+                    background: "rgba(34,197,94,0.15)",
+                    border: "1px solid #22c55e66",
+                    color: "#22c55e",
+                    fontWeight: 700,
+                    fontSize: "13px",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "8px",
+                  }}
+                >
+                  Advance Kyber to Step {kyberStep + 1} <ChevronRight size={16} />
+                </button>
+              ) : (
+                <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(34,197,94,0.15)", border: "1px solid rgba(34,197,94,0.4)", marginTop: "8px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "8px" }}>
+                    <ShieldCheck size={22} color="#22c55e" />
+                    <span style={{ fontSize: "15px", fontWeight: 800, color: "#22c55e" }}>
+                      ATTACK FAILED — QUANTUM SAFE
+                    </span>
+                  </div>
+                  <p style={{ fontSize: "13px", color: "var(--text-secondary)", lineHeight: "1.6" }}>
+                    No periodic structure exists in Module-LWE lattice matrices. Shor&apos;s QFT cannot start. 184 bits of security held.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
       </div>
 
-      {/* How Shor's works explainer */}
-      {done && (
-        <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 24px 60px" }}>
-          <div className="glass" style={{ padding: "36px 40px" }}>
-            <h2 style={{ fontSize: "22px", marginBottom: "24px" }}>
-              Why RSA Falls and Kyber Holds
-            </h2>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "40px" }}>
-              {/* RSA */}
+      {/* BOTTOM COMPARISON SECTION (Appears when both reach Step 5) */}
+      {bothFinished && (
+        <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 24px 60px", animation: "fade-up 0.5s ease both" }}>
+          <div className="glass" style={{ padding: "36px 40px", border: "1px solid rgba(6,182,212,0.3)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px" }}>
               <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
-                  <Lock size={18} color="#ef4444" />
-                  <span style={{ fontWeight: 700, color: "#ef4444", fontSize: "15px" }}>RSA — The Structural Problem</span>
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                  {[
-                    { num: "1", text: "RSA security relies on integer factorisation: given N, find secret primes p and q where N = p × q." },
-                    { num: "2", text: "Classically, factoring a 617-digit number takes longer than the age of the universe." },
-                    { num: "3", text: "Shor's Algorithm uses Quantum Fourier Transform to find the period of f(x) = aˣ mod N." },
-                    { num: "4", text: "From period r, GCD math directly reveals p and q — breaking RSA in polynomial time." },
-                    { num: "5", text: "~4,000 logical qubits needed for RSA-2048. Estimated arrival window: 2030–2035." },
-                  ].map((item) => (
-                    <div key={item.num} style={{ display: "flex", gap: "12px", alignItems: "flex-start" }}>
-                      <div style={{ width: "22px", height: "22px", borderRadius: "50%", background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.3)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "2px" }}>
-                        <span style={{ fontSize: "11px", fontWeight: 700, color: "#ef4444" }}>{item.num}</span>
-                      </div>
-                      <p style={{ fontSize: "13px", color: "var(--text-secondary)", lineHeight: "1.6" }}>{item.text}</p>
-                    </div>
-                  ))}
-                </div>
+                <h2 style={{ fontSize: "22px", fontWeight: 800 }}>Comparative Attack Results</h2>
+                <p style={{ fontSize: "13px", color: "var(--text-muted)" }}>
+                  You executed Shor&apos;s Algorithm against both algorithms on target N = {rsaResult.demonstration_n}.
+                </p>
+              </div>
+              <span className="badge badge-cyan">Quantum Security Summary</span>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px", marginBottom: "28px" }}>
+              <div style={{ padding: "20px", borderRadius: "12px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)" }}>
+                <span style={{ fontSize: "12px", color: "#ef4444", fontWeight: 700, textTransform: "uppercase" }}>RSA-2048 Target</span>
+                <div style={{ fontSize: "28px", fontWeight: 800, color: "#ef4444", marginTop: "4px" }}>0 Bits Security</div>
+                <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "6px" }}>
+                  Broken in 5 steps · Factors [{rsaResult.factors_found?.join(", ")}] derived via QFT period finding.
+                </p>
               </div>
 
-              {/* Kyber */}
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
-                  <Shield size={18} color="#22c55e" />
-                  <span style={{ fontWeight: 700, color: "#22c55e", fontSize: "15px" }}>Kyber — Why It Holds</span>
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                  {[
-                    { num: "1", text: "Kyber is based on Module-LWE (Learning With Errors) hardness problem over polynomial lattices." },
-                    { num: "2", text: "Security relies on finding secret vector s given matrix A and noisy vector t = As + e." },
-                    { num: "3", text: "LWE has NO periodic structure — Shor's QFT has nothing to exploit. The attack cannot start." },
-                    { num: "4", text: "Best known quantum attack (Grover's) gives only √N speedup, leaving 184 bits of security." },
-                    { num: "5", text: "NIST FIPS 203 finalized August 2024. Standardized for all new system integrations." },
-                  ].map((item) => (
-                    <div key={item.num} style={{ display: "flex", gap: "12px", alignItems: "flex-start" }}>
-                      <div style={{ width: "22px", height: "22px", borderRadius: "50%", background: "rgba(34,197,94,0.15)", border: "1px solid rgba(34,197,94,0.3)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "2px" }}>
-                        <span style={{ fontSize: "11px", fontWeight: 700, color: "#22c55e" }}>{item.num}</span>
-                      </div>
-                      <p style={{ fontSize: "13px", color: "var(--text-secondary)", lineHeight: "1.6" }}>{item.text}</p>
-                    </div>
-                  ))}
-                </div>
+              <div style={{ padding: "20px", borderRadius: "12px", background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.3)" }}>
+                <span style={{ fontSize: "12px", color: "#22c55e", fontWeight: 700, textTransform: "uppercase" }}>CRYSTALS-Kyber-768 Target</span>
+                <div style={{ fontSize: "28px", fontWeight: 800, color: "#22c55e", marginTop: "4px" }}>184 Bits Security</div>
+                <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "6px" }}>
+                  5 steps attempted — all failed · Module-LWE lattice has no periodic structure.
+                </p>
               </div>
             </div>
 
-            {/* Comparison bar */}
-            <div style={{ marginTop: "32px", padding: "20px", borderRadius: "12px", background: "rgba(255,255,255,0.02)", border: "1px solid var(--border)" }}>
-              <p style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "16px" }}>
-                Quantum Security Margin Comparison
+            <div style={{ padding: "16px", borderRadius: "10px", background: "rgba(6,182,212,0.06)", border: "1px solid rgba(6,182,212,0.2)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
+              <p style={{ fontSize: "14px", color: "var(--text-primary)", fontWeight: 600 }}>
+                💡 The underlying mathematical hardness is the difference — not the software implementation.
               </p>
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                {[
-                  { label: "RSA-2048",           bits: 0,   max: 184, color: "#ef4444", tag: "0 bits — broken" },
-                  { label: "CRYSTALS-Kyber-768", bits: 184, max: 184, color: "#22c55e", tag: "184 bits — safe" },
-                ].map((row) => (
-                  <div key={row.label}>
-                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-                      <span style={{ fontSize: "13px", fontWeight: 600 }}>{row.label}</span>
-                      <span style={{ fontSize: "13px", color: row.color, fontWeight: 700 }}>{row.tag}</span>
-                    </div>
-                    <div style={{ height: "8px", borderRadius: "4px", background: "rgba(255,255,255,0.06)" }}>
-                      <div style={{ height: "100%", width: `${(row.bits / row.max) * 100}%`, borderRadius: "4px", background: row.color, boxShadow: `0 0 8px ${row.color}66`, transition: "width 1s ease", minWidth: row.bits === 0 ? "3px" : 0 }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <Link href="/benchmark" className="btn-primary" style={{ padding: "10px 18px", fontSize: "13px" }}>
+                <BarChart3 size={16} /> Run Full Performance Benchmark <ArrowRight size={16} />
+              </Link>
             </div>
           </div>
         </div>
       )}
-
-      <style>{`
-        .badge-red { background: rgba(239,68,68,0.1) !important; color: #ef4444 !important; border: 1px solid rgba(239,68,68,0.3) !important; }
-      `}</style>
     </div>
   );
 }
