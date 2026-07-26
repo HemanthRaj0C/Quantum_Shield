@@ -32,11 +32,13 @@ from benchmark_engine import BenchmarkEngine
 from vulnerability_scanner import VulnerabilityScanner
 from migration_wizard import MigrationWizard
 from transaction_factory import serialize_transaction
+from session_manager import session_manager
 
 # ─── App setup ────────────────────────────────────────────────────────────────
 
 app = Flask(__name__)
-CORS(app, origins=["http://localhost:3000"])
+CORS(app, origins="*")
+
 
 # ─── Initialize crypto modules once at startup ────────────────────────────────
 # RSA key generation takes ~130ms — do it once, reuse for all requests.
@@ -73,6 +75,21 @@ def health():
     })
 
 
+@app.route("/api/system/ip", methods=["GET"])
+
+def system_ip():
+    import socket
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        local_ip = s.getsockname()[0]
+        s.close()
+    except Exception:
+        local_ip = "127.0.0.1"
+    return jsonify({"local_ip": local_ip})
+
+
+
 @app.route("/api/encrypt/rsa", methods=["POST"])
 def encrypt_rsa():
     txn = request.json
@@ -89,23 +106,13 @@ def encrypt_kyber():
     return jsonify(result)
 
 
-@app.route("/api/gateway/pay", methods=["POST"])
-def gateway_pay():
-    """
-    Core demo endpoint — simulates a full payment transaction AND
-    what an attacker sees when they intercept the encrypted packet.
-    mode: "classical" (RSA-2048) | "quantum_safe" (Kyber-768) | "hybrid" (both)
-    """
-    txn = request.json
-    if not txn:
-        return jsonify({"error": "Request body must be JSON"}), 400
+def execute_payment_simulation(txn: dict, mode: str) -> dict:
 
-    mode = txn.get("mode", "classical")
     data = serialize_transaction(txn)
 
     if mode == "classical":
         encrypted = rsa_enc.encrypt(data)
-        return jsonify({
+        return {
             "transaction": txn,
             "encryption_algorithm": "RSA-2048",
             "encrypted_packet": encrypted["ciphertext"][:80] + "...",
@@ -116,7 +123,9 @@ def gateway_pay():
                 "attack_algorithm": "Shor's Algorithm",
                 "attack_success": True,
                 "decrypted_data": {
+                    "sender_name": txn.get("sender_name", "Anonymous"),
                     "sender_account": txn.get("sender_account", "****"),
+                    "receiver_name": txn.get("receiver_name", "Beneficiary"),
                     "receiver_account": txn.get("receiver_account", "****"),
                     "amount": txn.get("amount", 0),
                     "timestamp": txn.get("timestamp", ""),
@@ -128,17 +137,16 @@ def gateway_pay():
                     "Shor's Algorithm on the RSA-2048 public key."
                 ),
             },
-        })
+        }
 
     elif mode == "hybrid":
-        # Both algorithms run simultaneously on the same transaction
         rsa_result   = rsa_enc.encrypt(data)
         kyber_result = kyber_enc.encapsulate()
         attack_result = simulator.simulate_hybrid_attack()
         total_time = round(
             rsa_result["encryption_time_ms"] + kyber_result["encapsulation_time_ms"], 3
         )
-        return jsonify({
+        return {
             "transaction": txn,
             "encryption_algorithm": "Hybrid: RSA-2048 + CRYSTALS-Kyber-768",
             "encryption_layers": {
@@ -180,11 +188,11 @@ def gateway_pay():
                 "steps": attack_result["steps"],
             },
             "nist_reference": "NIST SP 800-227 — hybrid key establishment recommended during PQC migration",
-        })
+        }
 
     else:  # quantum_safe
         encrypted = kyber_enc.encapsulate()
-        return jsonify({
+        return {
             "transaction": txn,
             "encryption_algorithm": "CRYSTALS-Kyber-768 (FIPS 203)",
             "encrypted_packet": encrypted["ciphertext"][:80] + "...",
@@ -202,7 +210,59 @@ def gateway_pay():
                     "no periodic structure to exploit. Transaction data remains secure."
                 ),
             },
-        })
+        }
+
+
+@app.route("/api/gateway/pay", methods=["POST"])
+def gateway_pay():
+    txn = request.json
+    if not txn:
+        return jsonify({"error": "Request body must be JSON"}), 400
+    mode = txn.get("mode", "classical")
+    res = execute_payment_simulation(txn, mode)
+    return jsonify(res)
+
+
+# ─── Live Session & QR Flow Endpoints ──────────────────────────────────────────
+
+@app.route("/api/session/create", methods=["POST"])
+def session_create():
+    session_id = session_manager.create_session()
+    return jsonify({
+        "session_id": session_id,
+        "mode": "classical",
+        "qr_url": f"/pay/{session_id}",
+    })
+
+
+@app.route("/api/session/<session_id>/mode", methods=["POST"])
+def session_set_mode(session_id: str):
+    data = request.json or {}
+    mode = data.get("mode", "classical")
+    success = session_manager.set_mode(session_id, mode)
+    if not success:
+        return jsonify({"error": "Invalid mode"}), 400
+    return jsonify({"session_id": session_id, "mode": mode})
+
+
+@app.route("/api/session/<session_id>/pay", methods=["POST"])
+def session_pay(session_id: str):
+    txn = request.json
+    if not txn:
+        return jsonify({"error": "Request body required"}), 400
+
+    session = session_manager.get_session(session_id)
+    mode = session["mode"]
+    res = execute_payment_simulation(txn, mode)
+    session_manager.add_transaction(session_id, res)
+    return jsonify(res)
+
+
+@app.route("/api/session/<session_id>/live", methods=["GET"])
+def session_live(session_id: str):
+    session = session_manager.get_session(session_id)
+    return jsonify(session)
+
 
 
 @app.route("/api/attack/rsa", methods=["GET"])
