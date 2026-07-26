@@ -265,9 +265,21 @@ def session_live(session_id: str):
 
 
 
-@app.route("/api/attack/rsa", methods=["GET"])
+@app.route("/api/attack/rsa", methods=["GET", "POST"])
 def attack_rsa():
-    return jsonify(simulator.simulate_rsa_attack())
+    n_val = 15
+    if request.method == "POST" and request.json:
+        try:
+            n_val = int(request.json.get("n", 15))
+        except (ValueError, TypeError):
+            n_val = 15
+    elif request.args.get("n"):
+        try:
+            n_val = int(request.args.get("n", 15))
+        except (ValueError, TypeError):
+            n_val = 15
+    return jsonify(simulator.simulate_rsa_attack(N=n_val))
+
 
 
 @app.route("/api/attack/kyber", methods=["GET"])
