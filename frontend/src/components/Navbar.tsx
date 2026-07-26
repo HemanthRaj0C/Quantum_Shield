@@ -2,23 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Shield, Menu, X } from "lucide-react";
-import { useState } from "react";
+import { Shield } from "lucide-react";
 
 const navItems = [
   { href: "/",          label: "Home" },
   { href: "/gateway",   label: "Payment Gateway" },
-  { href: "/live",      label: "Live QR Demo" },
-  { href: "/attack",    label: "Attack Simulator" },
-  { href: "/benchmark", label: "Benchmark" },
-  { href: "/scanner",   label: "Scanner" },
-  { href: "/migrate",   label: "Migration" },
+  { href: "/live",      label: "Live Interceptor" },
+  { href: "/attack",    label: "Attack Visualizer" },
+  { href: "/benchmark", label: "Benchmarks" },
+  { href: "/migrate",   label: "Migration Hub" },
 ];
-
 
 export default function Navbar() {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
     <nav
@@ -116,7 +112,7 @@ export default function Navbar() {
         >
           <span className="pulse-dot green" />
           <span style={{ fontSize: "12px", color: "#22c55e", fontWeight: 600 }}>
-            FIPS 203 Active
+            NIST FIPS 203 Active
           </span>
         </div>
       </div>

@@ -11,9 +11,10 @@ import {
   Cpu,
   FileText,
   BarChart3,
+  Radio,
 } from "lucide-react";
 
-/* ─── Static data (no API call needed on landing) ──────────────────────── */
+/* ─── Static Data ───────────────────────────────────────────────────────── */
 const stats = [
   { label: "Transactions Analyzed",   value: "1,000",    unit: "UPI/NEFT/IMPS",   color: "#06b6d4" },
   { label: "Kyber Key Gen Speed",      value: "40×",      unit: "faster than RSA", color: "#22c55e" },
@@ -26,59 +27,59 @@ const features = [
     icon: Lock,
     title: "Payment Gateway",
     description:
-      "Send a live UPI transaction encrypted with RSA-2048, Kyber-768, or hybrid mode. Watch an attacker try to crack it in real time.",
+      "Simulate a live UPI transaction encrypted with RSA-2048, Kyber-768, or hybrid mode. Intercept and analyze ciphertext on the wire.",
     href: "/gateway",
-    badge: "Core Demo",
+    badge: "Core Gateway",
     badgeColor: "#06b6d4",
     delay: "fade-up-1",
   },
   {
-    icon: Zap,
-    title: "Attack Simulator",
+    icon: Radio,
+    title: "Live Interceptor (QR Flow)",
     description:
-      "Shor's Algorithm attacks both RSA and Kyber step by step. RSA falls. Kyber stands. See the actual quantum circuit diagram.",
+      "Two-device live demonstration: scan QR code with a mobile phone, send payment, and watch the laptop dashboard intercept and crack it live.",
+    href: "/live",
+    badge: "Showstopper",
+    badgeColor: "#22c55e",
+    delay: "fade-up-2",
+  },
+  {
+    icon: Zap,
+    title: "Attack Visualizer",
+    description:
+      "Step-by-step execution of Shor's Algorithm against RSA and Kyber. Inspect the actual 8-qubit Qiskit quantum circuit diagram.",
     href: "/attack",
     badge: "Quantum Attack",
     badgeColor: "#ef4444",
-    delay: "fade-up-2",
+    delay: "fade-up-3",
   },
   {
     icon: BarChart3,
     title: "Benchmark Dashboard",
     description:
-      "Run 1,000 transactions through both algorithms. Live charts comparing key gen time, encryption speed, throughput, and P95 latency.",
+      "Run 1,000 transactions through both algorithms. Interactive charts comparing key generation time, throughput, and P95 latency variance.",
     href: "/benchmark",
     badge: "Performance",
     badgeColor: "#a855f7",
-    delay: "fade-up-3",
-  },
-  {
-    icon: AlertTriangle,
-    title: "Vulnerability Scanner",
-    description:
-      "Input any algorithm — RSA, ECDSA, AES-128, SHA-1 — and get an instant quantum risk classification with recommended PQC replacement.",
-    href: "/scanner",
-    badge: "Risk Analysis",
-    badgeColor: "#f97316",
     delay: "fade-up-4",
   },
   {
     icon: Activity,
-    title: "Migration Wizard",
+    title: "Unified Migration Hub",
     description:
-      "5-step migration plan from any classical algorithm to its NIST-approved quantum-safe replacement. Export as PDF for compliance.",
+      "Audit any cryptographic algorithm, view the 5-phase NIST migration roadmap, inspect 1-line Drop-in SDK code diffs, and export PDF compliance reports.",
     href: "/migrate",
-    badge: "Migration Layer",
-    badgeColor: "#22c55e",
+    badge: "Migration & Audit",
+    badgeColor: "#f97316",
     delay: "fade-up-5",
   },
   {
     icon: FileText,
-    title: "PDF Report",
+    title: "PDF Audit Report",
     description:
-      "Generate a professional compliance report with vulnerability assessment, risk level, and phased migration roadmap. One click.",
+      "Generate an executive compliance report containing vulnerability assessment, risk level, replacement rationale, and implementation timeline.",
     href: "/migrate",
-    badge: "Export",
+    badge: "Compliance",
     badgeColor: "#94a3b8",
     delay: "fade-up-1",
   },
@@ -87,38 +88,37 @@ const features = [
 const timeline = [
   {
     year: "2019",
-    event: "NIST begins post-quantum standardization process",
+    event: "NIST initiates Post-Quantum Cryptography standardization process",
     status: "done",
   },
   {
     year: "2022",
-    event: "CRYSTALS-Kyber selected as primary KEM candidate",
+    event: "CRYSTALS-Kyber selected as primary public-key encryption standard candidate",
     status: "done",
   },
   {
     year: "Aug 2024",
-    event: "NIST FIPS 203 finalized — Kyber becomes ML-KEM standard",
+    event: "NIST FIPS 203 finalized — Kyber officially published as ML-KEM standard",
     status: "done",
     highlight: true,
   },
   {
     year: "2025",
-    event: "Google, Cloudflare deploy hybrid TLS with Kyber in production",
+    event: "Major cloud providers (Google, Cloudflare) deploy hybrid TLS with Kyber in production",
     status: "done",
   },
   {
     year: "2030–35",
-    event: "Cryptographically Relevant Quantum Computer (CRQC) estimated",
+    event: "Estimated emergence of Cryptographically Relevant Quantum Computers (CRQC)",
     status: "future",
   },
   {
-    year: "After CRQC",
-    event: "RSA-2048 broken — all pre-migration data retroactively readable",
+    year: "Post-CRQC",
+    event: "RSA-2048 broken — pre-migration harvested data retroactively readable",
     status: "danger",
   },
 ];
 
-/* ─── Page ──────────────────────────────────────────────────────────────── */
 export default function Home() {
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
@@ -135,7 +135,6 @@ export default function Home() {
           overflow: "hidden",
         }}
       >
-        {/* Radial glow behind text */}
         <div
           style={{
             position: "absolute",
@@ -151,42 +150,36 @@ export default function Home() {
         />
 
         <div style={{ maxWidth: "860px", margin: "0 auto", position: "relative" }}>
-          {/* NIST badge */}
           <div className="fade-up" style={{ marginBottom: "24px" }}>
             <span className="badge badge-cyan">
               <span className="pulse-dot cyan" style={{ width: "6px", height: "6px" }} />
-              NIST FIPS 203 — August 2024
+              NIST FIPS 203 — August 2024 Standard
             </span>
           </div>
 
-          {/* Headline */}
           <h1
             className="fade-up-1"
             style={{ fontSize: "clamp(36px, 6vw, 72px)", marginBottom: "24px" }}
           >
-            Quantum-Safe{" "}
-            <span className="gradient-text">Payment Security</span>
+            Post-Quantum Cryptography{" "}
+            <span className="gradient-text">Migration Framework</span>
             <br />
-            for the Post-Quantum Era
+            for Payment Gateway Architecture
           </h1>
 
-          {/* Sub */}
           <p
             className="fade-up-2"
             style={{
               fontSize: "18px",
               lineHeight: "1.7",
               color: "var(--text-secondary)",
-              maxWidth: "620px",
+              maxWidth: "640px",
               margin: "0 auto 40px",
             }}
           >
-            QuantumShield demonstrates how CRYSTALS-Kyber-768 protects UPI
-            transactions from Shor&apos;s Algorithm — and gives banks a practical
-            path to migrate before quantum computers arrive.
+            QuantumShield demonstrates how CRYSTALS-Kyber-768 protects financial transactions from Shor&apos;s Algorithm and provides financial institutions with a seamless migration layer.
           </p>
 
-          {/* CTA buttons */}
           <div
             className="fade-up-3"
             style={{
@@ -196,12 +189,12 @@ export default function Home() {
               flexWrap: "wrap",
             }}
           >
-            <Link href="/gateway" className="btn-primary">
-              Try Payment Gateway
+            <Link href="/live" className="btn-primary">
+              Launch Live QR Demo
               <ArrowRight size={18} />
             </Link>
             <Link href="/attack" className="btn-outline">
-              See Quantum Attack
+              Inspect Quantum Attack
               <ChevronRight size={18} />
             </Link>
           </div>
@@ -276,11 +269,10 @@ export default function Home() {
               alignItems: "center",
             }}
           >
-            {/* Left — Text */}
             <div>
               <div className="badge badge-red" style={{ marginBottom: "20px" }}>
                 <AlertTriangle size={12} />
-                Harvest Now, Decrypt Later
+                Harvest Now, Decrypt Later Threat
               </div>
               <h2 style={{ fontSize: "32px", marginBottom: "16px" }}>
                 The Quantum Threat to{" "}
@@ -293,10 +285,7 @@ export default function Home() {
                   marginBottom: "16px",
                 }}
               >
-                Every UPI transaction today is encrypted with RSA-2048. A
-                quantum computer running Shor&apos;s Algorithm can factor the
-                RSA modulus in hours — recovering the private key and
-                decrypting every intercepted transaction.
+                Legacy payment channels rely on RSA-2048 encryption. A quantum computer executing Shor&apos;s Algorithm factors the RSA modulus in polynomial time, recovering private keys and exposing payload data.
               </p>
               <p
                 style={{
@@ -305,19 +294,13 @@ export default function Home() {
                   marginBottom: "24px",
                 }}
               >
-                Attackers are already collecting encrypted traffic today
-                to decrypt it later — known as the{" "}
-                <strong style={{ color: "var(--orange)" }}>
-                  &quot;Harvest Now, Decrypt Later&quot;
-                </strong>{" "}
-                threat. Banks must migrate before quantum computers arrive.
+                Adversaries are actively storing encrypted financial traffic today to decrypt retroactively once quantum hardware matures. Migration must occur prior to quantum readiness.
               </p>
               <Link href="/attack" className="btn-outline" style={{ width: "fit-content" }}>
-                Simulate the Attack <ArrowRight size={16} />
+                Inspect Quantum Attack Mechanics <ArrowRight size={16} />
               </Link>
             </div>
 
-            {/* Right — RSA vs Kyber comparison */}
             <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
               {[
                 {
@@ -328,8 +311,8 @@ export default function Home() {
                   glow: "rgba(239,68,68,0.15)",
                   items: [
                     "Broken by Shor's Algorithm",
-                    "~4000 logical qubits needed",
-                    "NIST deprecated — do not use",
+                    "~4,000 logical qubits required",
+                    "Deprecated by NIST",
                   ],
                 },
                 {
@@ -339,9 +322,9 @@ export default function Home() {
                   color: "#22c55e",
                   glow: "rgba(34,197,94,0.15)",
                   items: [
-                    "Based on Module-LWE problem",
-                    "No quantum algorithm can break LWE",
-                    "NIST FIPS 203 — finalized Aug 2024",
+                    "Based on Module-LWE hardness problem",
+                    "Immune to Shor's QFT period-finding",
+                    "NIST FIPS 203 finalized August 2024",
                   ],
                 },
               ].map((item) => (
@@ -384,7 +367,7 @@ export default function Home() {
                       marginBottom: "10px",
                     }}
                   >
-                    Quantum security: {item.qSec}
+                    Quantum Security Margin: {item.qSec}
                   </div>
                   <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
                     {item.items.map((it) => (
@@ -424,11 +407,10 @@ export default function Home() {
         <div style={{ maxWidth: "1280px", margin: "0 auto" }}>
           <div style={{ textAlign: "center", marginBottom: "48px" }}>
             <h2 style={{ fontSize: "clamp(24px, 4vw, 40px)", marginBottom: "12px" }}>
-              Complete Migration Framework
+              Framework Architecture & Features
             </h2>
             <p style={{ color: "var(--text-secondary)", fontSize: "16px" }}>
-              Every tool a bank needs to understand, demonstrate, and execute
-              the quantum migration.
+              Comprehensive tooling for evaluating, benchmarking, and executing post-quantum migration.
             </p>
           </div>
 
@@ -520,7 +502,7 @@ export default function Home() {
                       fontWeight: 600,
                     }}
                   >
-                    Explore <ArrowRight size={14} />
+                    Open View <ArrowRight size={14} />
                   </div>
                 </Link>
               );
@@ -534,10 +516,10 @@ export default function Home() {
         <div style={{ maxWidth: "800px", margin: "0 auto" }}>
           <div style={{ textAlign: "center", marginBottom: "48px" }}>
             <h2 style={{ fontSize: "clamp(24px, 4vw, 36px)", marginBottom: "12px" }}>
-              The PQC Migration Timeline
+              PQC Migration Timeline
             </h2>
             <p style={{ color: "var(--text-secondary)" }}>
-              Why this matters NOW — not in 2035.
+              Global standardization trajectory and infrastructure transition schedule.
             </p>
           </div>
 
@@ -557,7 +539,6 @@ export default function Home() {
                   className="step-line"
                   style={{ marginBottom: "28px" }}
                 >
-                  {/* Dot */}
                   <div
                     style={{
                       position: "absolute",
@@ -616,7 +597,7 @@ export default function Home() {
                         style={{ marginTop: "8px", display: "inline-flex" }}
                       >
                         <Cpu size={11} />
-                        This project implements FIPS 203
+                        Engine implements NIST FIPS 203
                       </span>
                     )}
                     {isDanger && (
@@ -625,7 +606,7 @@ export default function Home() {
                         style={{ marginTop: "8px", display: "inline-flex" }}
                       >
                         <AlertTriangle size={11} />
-                        Harvest Now — Decrypt Later threat active NOW
+                        Harvest Now — Decrypt Later Active Risk
                       </span>
                     )}
                   </div>
@@ -661,7 +642,7 @@ export default function Home() {
             <Shield size={28} color="#020817" />
           </div>
           <h2 style={{ fontSize: "28px", marginBottom: "12px" }}>
-            Start the Live Demo
+            Execute Interactive Demonstration
           </h2>
           <p
             style={{
@@ -670,11 +651,10 @@ export default function Home() {
               lineHeight: "1.6",
             }}
           >
-            Send a real UPI transaction. Watch RSA get cracked. Watch Kyber hold.
-            All in your browser, right now.
+            Scan with a mobile phone, observe live payload interception, and evaluate post-quantum mitigation performance.
           </p>
-          <Link href="/gateway" className="btn-primary">
-            Open Payment Gateway <ArrowRight size={18} />
+          <Link href="/live" className="btn-primary">
+            Open Live Interceptor <ArrowRight size={18} />
           </Link>
         </div>
       </section>
@@ -688,7 +668,7 @@ export default function Home() {
           fontSize: "13px",
         }}
       >
-        QuantumShield — Built with CRYSTALS-Kyber-768 (NIST FIPS 203) · Qiskit · Flask
+        QuantumShield — Powered by CRYSTALS-Kyber-768 (NIST FIPS 203) · Qiskit · Flask
       </footer>
     </div>
   );

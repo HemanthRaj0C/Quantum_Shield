@@ -5,7 +5,7 @@ import Navbar from "@/components/Navbar";
 import { QRCodeCanvas } from "qrcode.react";
 import {
   QrCode, Shield, Lock, AlertTriangle, Layers, Radio, CheckCircle,
-  Eye, RefreshCw, Cpu, Skull, ArrowRight, Loader2
+  Eye, Cpu, Skull, Loader2, Smartphone, ShieldAlert, ShieldCheck, FileText
 } from "lucide-react";
 
 interface TransactionResult {
@@ -80,10 +80,6 @@ export default function LiveDemoPage() {
           transactions: [],
         });
 
-        // Compute QR URL:
-        // For local development on localhost, automatically resolve the machine's LAN IP
-        // so mobile phones on the same Wi-Fi network can scan and pay!
-        // In production (e.g. quantumshield.com), window.location.origin is used cleanly.
         let baseUrl = window.location.origin;
         if (
           (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") &&
@@ -100,7 +96,6 @@ export default function LiveDemoPage() {
     }
     initSession();
   }, []);
-
 
   // Poll for transactions
   useEffect(() => {
@@ -161,8 +156,8 @@ export default function LiveDemoPage() {
           Live Quantum Interception Dashboard
         </h1>
         <p style={{ color: "var(--text-secondary)", fontSize: "15px", maxWidth: "680px" }}>
-          Scan the QR code below with any phone to transmit a live payment.
-          Watch the transaction get encrypted, intercepted on the wire, and attacked in real-time.
+          Scan the QR code below with any mobile device to transmit a payment.
+          Observe encrypted payload transmission, wire interception, and Shor&apos;s Algorithm attack execution in real time.
         </p>
       </div>
 
@@ -176,7 +171,7 @@ export default function LiveDemoPage() {
             <div className="glass" style={{ padding: "28px", textAlign: "center", position: "relative" }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginBottom: "16px" }}>
                 <QrCode size={18} color="var(--cyan)" />
-                <span style={{ fontWeight: 700, fontSize: "14px" }}>Scan to Pay with Phone</span>
+                <span style={{ fontWeight: 700, fontSize: "14px" }}>Scan to Transmit via Mobile</span>
               </div>
 
               {payUrl ? (
@@ -197,7 +192,7 @@ export default function LiveDemoPage() {
               </p>
             </div>
 
-            {/* Encryption Mode Switcher */}
+            {/* Mode Switcher */}
             <div className="glass" style={{ padding: "24px" }}>
               <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "12px" }}>
                 Live Protection Mode
@@ -250,9 +245,9 @@ export default function LiveDemoPage() {
                 <div style={{ position: "relative", width: "64px", height: "64px", margin: "0 auto 20px" }}>
                   <Radio size={64} color="var(--cyan)" style={{ animation: "pulse 2s infinite", opacity: 0.8 }} />
                 </div>
-                <h3 style={{ fontSize: "20px", fontWeight: 700, marginBottom: "8px" }}>Listening for Mobile Payments...</h3>
+                <h3 style={{ fontSize: "20px", fontWeight: 700, marginBottom: "8px" }}>Listening for Mobile Payloads...</h3>
                 <p style={{ fontSize: "14px", color: "var(--text-secondary)", maxWidth: "460px", margin: "0 auto" }}>
-                  Scan the QR code on the left with your phone. Once you submit a payment, the live wire intercept and quantum attack will trigger instantly.
+                  Scan the QR code with any mobile browser. Once submitted, live wire interception and quantum attack simulation trigger automatically.
                 </p>
               </div>
             )}
@@ -261,12 +256,12 @@ export default function LiveDemoPage() {
             {latestTxn && (
               <div className="glass fade-up" style={{ padding: "32px", border: `1px solid ${getVerdictColor(latestTxn.attacker.verdict_color)}44` }}>
                 
-                {/* Transaction Arrived Alert Banner */}
+                {/* Transaction Arrived Banner */}
                 <div style={{ padding: "14px 20px", borderRadius: "12px", background: "rgba(6,182,212,0.1)", border: "1px solid rgba(6,182,212,0.3)", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                     <CheckCircle size={18} color="#06b6d4" />
                     <span style={{ fontSize: "14px", fontWeight: 700 }}>
-                      INCOMING TRANSACTION RECEIVED
+                      INCOMING PAYLOAD RECEIVED
                     </span>
                   </div>
                   <span style={{ fontSize: "12px", color: "var(--cyan)", fontWeight: 600 }}>
@@ -274,17 +269,17 @@ export default function LiveDemoPage() {
                   </span>
                 </div>
 
-                {/* Packet Intercepted Box */}
+                {/* Ciphertext Box */}
                 <div style={{ marginBottom: "24px" }}>
                   <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", display: "block", marginBottom: "8px" }}>
-                    📡 Intercepted Wire Packet (Ciphertext)
+                    Intercepted Wire Ciphertext
                   </span>
                   <div className="hex-block" style={{ fontSize: "12px", padding: "14px" }}>
                     {latestTxn.encrypted_packet || (latestTxn.encryption_layers ? `[RSA] ${latestTxn.encryption_layers.layer_1.encrypted_packet}\n[Kyber] ${latestTxn.encryption_layers.layer_2.ciphertext}` : "")}
                   </div>
                 </div>
 
-                {/* Attacker Verdict Display */}
+                {/* Attacker Verdict */}
                 <div
                   style={{
                     padding: "24px",
@@ -297,9 +292,9 @@ export default function LiveDemoPage() {
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                       {latestTxn.attacker.attack_success ? (
-                        <Skull size={28} color="#ef4444" />
+                        <ShieldAlert size={28} color="#ef4444" />
                       ) : (
-                        <Shield size={28} color={getVerdictColor(latestTxn.attacker.verdict_color)} />
+                        <ShieldCheck size={28} color={getVerdictColor(latestTxn.attacker.verdict_color)} />
                       )}
                       <div>
                         <h3 style={{ fontSize: "18px", fontWeight: 800, color: getVerdictColor(latestTxn.attacker.verdict_color) }}>
@@ -314,7 +309,7 @@ export default function LiveDemoPage() {
                     {latestTxn.attacker.message}
                   </p>
 
-                  {/* DECRYPTED DATA EXPOSURE (THE SHOWSTOPPER) */}
+                  {/* DECRYPTED DATA EXPOSURE */}
                   {latestTxn.attacker.decrypted_data && (
                     <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.4)" }}>
                       <p style={{ fontSize: "12px", fontWeight: 800, color: "#ef4444", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "12px", display: "flex", alignItems: "center", gap: "6px" }}>
@@ -344,7 +339,7 @@ export default function LiveDemoPage() {
 
                   {!latestTxn.attacker.decrypted_data && (
                     <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.3)", color: "#22c55e", fontWeight: 700, fontSize: "14px", textAlign: "center" }}>
-                      🛡️ TRANSACTION SECURE — Data remains completely encrypted despite quantum attack attempt.
+                      Transaction Payload Inaccessible — Quantum Security Held
                     </div>
                   )}
                 </div>
@@ -357,7 +352,6 @@ export default function LiveDemoPage() {
                     </span>
                     <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                       {session.transactions.map((t, idx) => (
-
                         <div key={idx} style={{ padding: "10px 14px", borderRadius: "8px", background: "rgba(255,255,255,0.03)", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "13px" }}>
                           <div>
                             <span style={{ fontWeight: 600, marginRight: "10px" }}>{t.transaction.sender_name}</span>

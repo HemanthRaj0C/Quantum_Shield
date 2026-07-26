@@ -1,10 +1,12 @@
 "use client";
+
 import { useState } from "react";
 import Navbar from "@/components/Navbar";
 import {
   Zap, Shield, AlertTriangle, CheckCircle,
-  XCircle, Cpu, Lock, Play, RefreshCw, Loader2,
+  XCircle, Cpu, Lock, Play, RefreshCw, Loader2, Award, ShieldAlert, ShieldCheck
 } from "lucide-react";
+
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 interface AttackStep {
   step: number;
@@ -13,6 +15,7 @@ interface AttackStep {
   status?: string;
   layer?: string | null;
 }
+
 interface AttackResult {
   algorithm: string;
   target: string;
@@ -23,6 +26,7 @@ interface AttackResult {
   factors_found?: number[];
   simulation_time_ms?: number;
 }
+
 /* ─── Step icon ─────────────────────────────────────────────────────────── */
 function StepIcon({ status, index, visible }: { status?: string; index: number; visible: boolean }) {
   if (!visible) return (
@@ -30,24 +34,28 @@ function StepIcon({ status, index, visible }: { status?: string; index: number; 
       <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700 }}>{index + 1}</span>
     </div>
   );
+
   const color =
     status === "cracked"    ? "#ef4444"
     : status === "failed"   ? "#22c55e"
     : status === "safe"     ? "#22c55e"
     : status === "processing"? "#06b6d4"
     : "#06b6d4";
+
   const Icon =
     status === "cracked"    ? XCircle
     : status === "failed"   ? CheckCircle
     : status === "safe"     ? Shield
     : status === "processing"? Cpu
     : CheckCircle;
+
   return (
     <div style={{ width: "28px", height: "28px", borderRadius: "50%", background: `${color}22`, border: `1.5px solid ${color}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, animation: "fade-up 0.4s ease both" }}>
       <Icon size={14} color={color} />
     </div>
   );
 }
+
 /* ─── Attack Panel ──────────────────────────────────────────────────────── */
 function AttackPanel({
   title,
@@ -79,7 +87,6 @@ function AttackPanel({
         gap: "16px",
       }}
     >
-      {/* Header */}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
@@ -92,13 +99,14 @@ function AttackPanel({
         </div>
         {loading && <Loader2 size={18} color={accentColor} style={{ animation: "spin 0.7s linear infinite", flexShrink: 0 }} />}
       </div>
-      {/* Steps */}
+
       {!result && !loading && (
         <div style={{ padding: "32px 0", textAlign: "center", color: "var(--text-muted)" }}>
           <Cpu size={32} style={{ margin: "0 auto 12px", opacity: 0.25 }} />
           <p style={{ fontSize: "13px" }}>Click &quot;Run Quantum Attacks&quot; to simulate</p>
         </div>
       )}
+
       {(loading || result) && (
         <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
           {(result?.steps ?? []).map((step, i) => {
@@ -109,6 +117,7 @@ function AttackPanel({
               : step.status === "safe"      ? "#22c55e"
               : step.status === "processing"? "#06b6d4"
               : "#06b6d4";
+
             return (
               <div
                 key={step.step}
@@ -141,7 +150,7 @@ function AttackPanel({
           })}
         </div>
       )}
-      {/* Verdict */}
+
       {verdictVisible && result && (
         <div
           style={{
@@ -154,9 +163,12 @@ function AttackPanel({
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-            <span style={{ fontWeight: 800, fontSize: "16px", color: accentColor }}>
-              {accentColor === "#ef4444" ? "💀" : "🛡️"} {result.verdict}
-            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              {accentColor === "#ef4444" ? <ShieldAlert size={18} color="#ef4444" /> : <ShieldCheck size={18} color="#22c55e" />}
+              <span style={{ fontWeight: 800, fontSize: "16px", color: accentColor }}>
+                {result.verdict}
+              </span>
+            </div>
             {result.simulation_time_ms && (
               <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
                 {result.simulation_time_ms}ms
@@ -175,11 +187,11 @@ function AttackPanel({
           )}
         </div>
       )}
-      {/* Circuit diagram (RSA panel only) */}
+
       {verdictVisible && circuitUrl && (
         <div>
-          <p style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "10px" }}>
-            🔬 Actual Qiskit Circuit (Shor&apos;s Period-Finding)
+          <p style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "10px", display: "flex", alignItems: "center", gap: "6px" }}>
+            <Cpu size={14} color="var(--cyan)" /> Actual Qiskit Circuit (Shor&apos;s Period-Finding)
           </p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -192,14 +204,14 @@ function AttackPanel({
             }}
           />
           <p style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "8px", lineHeight: "1.6" }}>
-            8-qubit circuit: 4 counting (superposition via Hadamard) + 4 work (modular exponentiation 7ˣ mod 15) + iQFT → period r=4 → factors 3×5. Same circuit scales to 4000 qubits for RSA-2048.
+            8-qubit circuit: 4 counting qubits (superposition via Hadamard) + 4 work qubits (modular exponentiation 7ˣ mod 15) + iQFT → period r=4 → factors 3×5. Scales to ~4000 qubits for RSA-2048.
           </p>
         </div>
       )}
     </div>
   );
 }
-/* ─── Main page ─────────────────────────────────────────────────────────── */
+
 export default function AttackPage() {
   const [loading, setLoading] = useState(false);
   const [rsaResult, setRsaResult] = useState<AttackResult | null>(null);
@@ -211,6 +223,7 @@ export default function AttackPage() {
   const [error, setError]             = useState<string | null>(null);
   const [circuitUrl, setCircuitUrl]   = useState<string | null>(null);
   const [done, setDone]               = useState(false);
+
   async function runAttacks() {
     setLoading(true);
     setRsaResult(null);
@@ -222,29 +235,31 @@ export default function AttackPage() {
     setError(null);
     setDone(false);
     setCircuitUrl(null);
+
     try {
-      // Fetch all 3 in parallel
       const [rsaData, kyberData] = await Promise.all([
         fetch("/api/attack/rsa").then((r) => r.json()),
         fetch("/api/attack/kyber").then((r) => r.json()),
       ]);
+
       setRsaResult(rsaData);
       setKyberResult(kyberData);
-      // Animate RSA and Kyber steps interleaved
+
       const rsaSteps   = rsaData.steps.length;
       const kyberSteps = kyberData.steps.length;
       const maxSteps   = Math.max(rsaSteps, kyberSteps);
+
       for (let i = 1; i <= maxSteps; i++) {
         await new Promise((r) => setTimeout(r, 700));
         if (i <= rsaSteps)   setRsaVisible(i);
         if (i <= kyberSteps) setKyberVisible(i);
       }
-      // Small pause then show verdicts
+
       await new Promise((r) => setTimeout(r, 500));
       setRsaVerdict(true);
       await new Promise((r) => setTimeout(r, 300));
       setKyberVerdict(true);
-      // Load circuit diagram
+
       setCircuitUrl("/api/attack/circuit");
       setDone(true);
     } catch {
@@ -253,6 +268,7 @@ export default function AttackPage() {
       setLoading(false);
     }
   }
+
   function reset() {
     setRsaResult(null);
     setKyberResult(null);
@@ -264,9 +280,11 @@ export default function AttackPage() {
     setCircuitUrl(null);
     setDone(false);
   }
+
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
       <Navbar />
+
       {/* Header */}
       <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "48px 24px 32px" }}>
         <div className="badge badge-red" style={{ marginBottom: "16px", background: "rgba(239,68,68,0.1)", color: "#ef4444", border: "1px solid rgba(239,68,68,0.3)" }}>
@@ -279,7 +297,7 @@ export default function AttackPage() {
           Watch Shor&apos;s Algorithm attack RSA-2048 and Kyber-768 simultaneously.
           One breaks. One holds. See the actual quantum circuit.
         </p>
-        {/* Run / Reset buttons */}
+
         <div style={{ display: "flex", gap: "12px", marginTop: "28px", flexWrap: "wrap" }}>
           <button
             onClick={runAttacks}
@@ -296,12 +314,14 @@ export default function AttackPage() {
             </button>
           )}
         </div>
+
         {error && (
           <div style={{ marginTop: "16px", padding: "12px 16px", borderRadius: "10px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#ef4444", fontSize: "14px" }}>
             ⚠ {error}
           </div>
         )}
       </div>
+
       {/* Split panel */}
       <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 24px 32px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px" }}>
         <AttackPanel
@@ -324,61 +344,68 @@ export default function AttackPage() {
           verdictVisible={kyberVerdict}
         />
       </div>
+
       {/* How Shor's works explainer */}
       {done && (
         <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 24px 60px" }}>
           <div className="glass" style={{ padding: "36px 40px" }}>
             <h2 style={{ fontSize: "22px", marginBottom: "24px" }}>
-              Why RSA Falls and Kyber Doesn&apos;t
+              Why RSA Falls and Kyber Holds
             </h2>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "40px" }}>
               {/* RSA */}
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
                   <Lock size={18} color="#ef4444" />
-                  <span style={{ fontWeight: 700, color: "#ef4444", fontSize: "15px" }}>RSA — The Problem</span>
+                  <span style={{ fontWeight: 700, color: "#ef4444", fontSize: "15px" }}>RSA — The Structural Problem</span>
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                   {[
-                    { icon: "1️⃣", text: "RSA security relies on integer factorisation: given N, find p and q where N = p × q" },
-                    { icon: "2️⃣", text: "Classically, factoring a 617-digit number takes longer than the age of the universe" },
-                    { icon: "3️⃣", text: "Shor's Algorithm uses Quantum Fourier Transform to find the period of f(x) = aˣ mod N" },
-                    { icon: "4️⃣", text: "From the period r, GCD math directly gives p and q — breaking RSA in polynomial time" },
-                    { icon: "🔬", text: "~4000 logical qubits needed for RSA-2048. Current best: ~1000. Estimate: 2030-2035." },
-                  ].map((item, i) => (
-                    <div key={i} style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
-                      <span style={{ fontSize: "16px", flexShrink: 0 }}>{item.icon}</span>
+                    { num: "1", text: "RSA security relies on integer factorisation: given N, find secret primes p and q where N = p × q." },
+                    { num: "2", text: "Classically, factoring a 617-digit number takes longer than the age of the universe." },
+                    { num: "3", text: "Shor's Algorithm uses Quantum Fourier Transform to find the period of f(x) = aˣ mod N." },
+                    { num: "4", text: "From period r, GCD math directly reveals p and q — breaking RSA in polynomial time." },
+                    { num: "5", text: "~4,000 logical qubits needed for RSA-2048. Estimated arrival window: 2030–2035." },
+                  ].map((item) => (
+                    <div key={item.num} style={{ display: "flex", gap: "12px", alignItems: "flex-start" }}>
+                      <div style={{ width: "22px", height: "22px", borderRadius: "50%", background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.3)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "2px" }}>
+                        <span style={{ fontSize: "11px", fontWeight: 700, color: "#ef4444" }}>{item.num}</span>
+                      </div>
                       <p style={{ fontSize: "13px", color: "var(--text-secondary)", lineHeight: "1.6" }}>{item.text}</p>
                     </div>
                   ))}
                 </div>
               </div>
+
               {/* Kyber */}
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
                   <Shield size={18} color="#22c55e" />
                   <span style={{ fontWeight: 700, color: "#22c55e", fontSize: "15px" }}>Kyber — Why It Holds</span>
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                   {[
-                    { icon: "1️⃣", text: "Kyber is based on Module-LWE (Learning With Errors) — not integer factorisation" },
-                    { icon: "2️⃣", text: "Security comes from: given matrix A and vector t = As + e, find secret s and noise e" },
-                    { icon: "3️⃣", text: "LWE has NO periodic structure — Shor's QFT has nothing to exploit. The attack literally cannot start." },
-                    { icon: "4️⃣", text: "Best known quantum attack is Grover's — gives only √N speedup, reducing 256→184 bits. Still infeasible." },
-                    { icon: "🏆", text: "NIST FIPS 203 — finalized August 2024. Recommended for all new systems including UPI." },
-                  ].map((item, i) => (
-                    <div key={i} style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
-                      <span style={{ fontSize: "16px", flexShrink: 0 }}>{item.icon}</span>
+                    { num: "1", text: "Kyber is based on Module-LWE (Learning With Errors) hardness problem over polynomial lattices." },
+                    { num: "2", text: "Security relies on finding secret vector s given matrix A and noisy vector t = As + e." },
+                    { num: "3", text: "LWE has NO periodic structure — Shor's QFT has nothing to exploit. The attack cannot start." },
+                    { num: "4", text: "Best known quantum attack (Grover's) gives only √N speedup, leaving 184 bits of security." },
+                    { num: "5", text: "NIST FIPS 203 finalized August 2024. Standardized for all new system integrations." },
+                  ].map((item) => (
+                    <div key={item.num} style={{ display: "flex", gap: "12px", alignItems: "flex-start" }}>
+                      <div style={{ width: "22px", height: "22px", borderRadius: "50%", background: "rgba(34,197,94,0.15)", border: "1px solid rgba(34,197,94,0.3)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "2px" }}>
+                        <span style={{ fontSize: "11px", fontWeight: 700, color: "#22c55e" }}>{item.num}</span>
+                      </div>
                       <p style={{ fontSize: "13px", color: "var(--text-secondary)", lineHeight: "1.6" }}>{item.text}</p>
                     </div>
                   ))}
                 </div>
               </div>
             </div>
+
             {/* Comparison bar */}
             <div style={{ marginTop: "32px", padding: "20px", borderRadius: "12px", background: "rgba(255,255,255,0.02)", border: "1px solid var(--border)" }}>
               <p style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "16px" }}>
-                Quantum Security Comparison
+                Quantum Security Margin Comparison
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                 {[
@@ -400,6 +427,7 @@ export default function AttackPage() {
           </div>
         </div>
       )}
+
       <style>{`
         .badge-red { background: rgba(239,68,68,0.1) !important; color: #ef4444 !important; border: 1px solid rgba(239,68,68,0.3) !important; }
       `}</style>
