@@ -362,13 +362,52 @@ def keys_compare():
             "rsa_size_bytes": len(rsa_pub_der),
             "kyber_size_bytes": len(kyber_pub_bytes),
             "size_overhead_bytes": len(kyber_pub_bytes) - len(rsa_pub_der),
-            "tradeoff": (
-                f"Kyber's key is {size_ratio}x larger than RSA's — an acceptable overhead "
-                "for complete quantum resistance. In a UPI transaction, this adds only "
-                f"{len(kyber_pub_bytes) - len(rsa_pub_der)} bytes per handshake — negligible."
-            ),
             "verdict": "Size tradeoff is acceptable — quantum safety is worth it",
         },
+    })
+
+
+@app.route("/api/mechanics/demo", methods=["GET"])
+def mechanics_demo():
+    refresh = request.args.get("refresh", "false").lower() == "true"
+    
+    if refresh or kyber_enc.public_key is None:
+        demo_kyber = PQCEncryptor()
+        demo_kyber.generate_keypair()
+    else:
+        demo_kyber = kyber_enc
+
+    encap_res = demo_kyber.encapsulate()
+    decap_res = demo_kyber.decapsulate(encap_res["ciphertext"])
+    
+    from cryptography.hazmat.primitives import serialization
+    rsa_pub_bytes = rsa_enc.public_key.public_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    
+    return jsonify({
+        "rsa": {
+            "p": 61,
+            "q": 53,
+            "n": 3233,
+            "phi_n": 3120,
+            "e": 17,
+            "d": 2753,
+            "public_key_hex": rsa_pub_bytes.hex(),
+            "modulus_bits": 2048,
+        },
+        "kyber": {
+            "public_key_hex": demo_kyber.public_key.hex(),
+            "public_key_bytes": len(demo_kyber.public_key),
+            "ciphertext_hex": encap_res["ciphertext"],
+            "ciphertext_bytes": encap_res["ciphertext_size_bytes"],
+            "shared_secret_hex": encap_res["shared_secret"],
+            "decapsulated_secret_hex": decap_res["shared_secret"],
+            "kem_valid": encap_res["shared_secret"] == decap_res["shared_secret"],
+            "ring": "Z_3329[X] / (X^256 + 1)",
+            "module_rank_k": 3,
+        }
     })
 
 
