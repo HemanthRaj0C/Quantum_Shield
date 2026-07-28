@@ -47,6 +47,45 @@ interface AttackResult {
   verdict_color: string;
   explanation: string;
   simulation_time_ms?: number;
+  decrypted_payload?: string | null;
+  decryption_attempted?: boolean;
+}
+
+function isValidHex(str: string): boolean {
+  const clean = str.trim().replace(/^0x/i, "").replace(/\s+/g, "");
+  return clean.length > 0 && /^[0-9a-fA-F]+$/.test(clean);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function parseCustomHexDetails(hexStr: string): any {
+  const clean = hexStr.trim().replace(/^0x/i, "").replace(/\s+/g, "");
+  let asciiStr = "";
+  for (let i = 0; i < clean.length; i += 2) {
+    const code = parseInt(clean.substring(i, i + 2), 16);
+    if (code >= 32 && code <= 126) {
+      asciiStr += String.fromCharCode(code);
+    } else if (code === 10 || code === 13) {
+      asciiStr += " ";
+    }
+  }
+
+  const startIdx = asciiStr.indexOf('{"');
+  const endIdx = asciiStr.lastIndexOf("}");
+  if (startIdx !== -1 && endIdx > startIdx) {
+    try {
+      return JSON.parse(asciiStr.substring(startIdx, endIdx + 1));
+    } catch {
+      // Fallback
+    }
+  }
+
+  return {
+    merchant: "Custom Hex Stream",
+    method: "unknown",
+    card_name: null,
+    card_number: null,
+    amount: null,
+  };
 }
 
 export default function AttackPage() {
@@ -93,26 +132,95 @@ export default function AttackPage() {
     }
   }
 
-  const isPqcMode = capturedPacket?.mode?.includes("KYBER") || capturedPacket?.status === "PROTECTED";
+  const isPqcMode = inputMode === "live" && (capturedPacket?.mode?.includes("KYBER") || capturedPacket?.status === "PROTECTED");
   const isBtnDisabled = mounted ? Boolean(loading || autoRunning || (inputMode === "live" && !capturedPacket)) : false;
 
   async function startAttack(autoRun = false) {
-    setLoading(true);
     setError(null);
     setAttackResult(null);
+
+    if (inputMode === "custom") {
+      const trimmed = customHex.trim();
+      if (!trimmed) {
+        setError("Paste a Wireshark hex payload first.");
+        return;
+      }
+      if (!isValidHex(trimmed)) {
+        setError(`Invalid hex — '${trimmed.substring(0, 20)}...' is not a valid hex stream.`);
+        return;
+      }
+    }
+
+    if (inputMode === "live" && !capturedPacket) {
+      setError("No packet in vault. Go to ShopEasy (localhost:3001) and complete a payment first.");
+      return;
+    }
+
+    setLoading(true);
     setCurrentStep(1);
     setCircuitUrl(null);
     setImgLoading(true);
 
     try {
-      const endpoint = isPqcMode ? "/api/attack/kyber" : `/api/attack/rsa?n=15`;
-      const res = await fetch(endpoint);
-      if (!res.ok) throw new Error("Failed to fetch attack simulation");
+      let targetN: number | null = null;
+      let rsa_encrypted_key: string | null = null;
+      let xor_encrypted_payload: string | null = null;
+
+      if (inputMode === "live") {
+        targetN =
+          capturedPacket?.raw_payload?.rsa_config?.N ??
+          capturedPacket?.rsa_config?.N ??
+          null;
+
+        rsa_encrypted_key = capturedPacket?.raw_payload?.rsa_encrypted_key ?? null;
+        xor_encrypted_payload = capturedPacket?.raw_payload?.xor_encrypted_payload ?? null;
+
+        if (targetN === null) {
+          throw new Error("Vault record has no rsa_config.N. Make a fresh payment on ShopEasy and refresh.");
+        }
+      } else {
+        // Custom Mode: Parse from custom hex stream!
+        const parsedCustom = parseCustomHexDetails(customHex);
+        targetN =
+          parsedCustom?.rsa_config?.N ??
+          parsedCustom?.raw_payload?.rsa_config?.N ??
+          256027;
+
+        rsa_encrypted_key =
+          parsedCustom?.rsa_encrypted_key ??
+          parsedCustom?.raw_payload?.rsa_encrypted_key ??
+          null;
+
+        xor_encrypted_payload =
+          parsedCustom?.xor_encrypted_payload ??
+          parsedCustom?.raw_payload?.xor_encrypted_payload ??
+          null;
+      }
+
+      // POST the actual RSA ciphertext from live or custom hex payload to the attack endpoint.
+      const endpoint = isPqcMode ? "/api/attack/kyber" : "/api/attack/rsa";
+
+      let res: Response;
+      if (!isPqcMode && targetN !== null) {
+        const ciphertext = {
+          n: targetN,
+          rsa_encrypted_key: rsa_encrypted_key,
+          xor_encrypted_payload: xor_encrypted_payload,
+        };
+        res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(ciphertext),
+        });
+      } else {
+        res = await fetch(endpoint);
+      }
+      if (!res.ok) throw new Error("Attack simulation API returned an error.");
       const data = await res.json();
 
       setAttackResult(data);
-      if (!isPqcMode) {
-        setCircuitUrl("/api/attack/circuit");
+      if (!isPqcMode && targetN) {
+        setCircuitUrl(`/api/attack/circuit?n=${targetN}`);
       }
       setLoading(false);
 
@@ -120,16 +228,20 @@ export default function AttackPage() {
         setAutoRunning(true);
         for (let s = 1; s <= 5; s++) {
           setCurrentStep(s);
-          await new Promise((r) => setTimeout(r, 650));
+          await new Promise((r) => setTimeout(r, 1500));
         }
         setAutoRunning(false);
       }
     } catch (err) {
       console.error(err);
-      setError(err instanceof Error ? err.message : "Failed to run attack simulation");
+      setError(err instanceof Error ? err.message : "Attack simulation failed.");
       setLoading(false);
     }
   }
+
+  // Active Display Details (Live Packet vs Custom Pasted Wireshark Stream)
+  const activePayload = inputMode === "live" ? capturedPacket : parseCustomHexDetails(customHex);
+  const activeMethod = (activePayload?.method || "card").toUpperCase();
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
@@ -151,7 +263,7 @@ export default function AttackPage() {
         <div style={{ marginTop: "32px", padding: "24px", borderRadius: "16px", background: "rgba(15, 23, 42, 0.8)", border: "1px solid var(--border)" }}>
           <div style={{ display: "flex", gap: "12px", marginBottom: "20px" }}>
             <button
-              onClick={() => setInputMode("live")}
+              onClick={() => { setInputMode("live"); setError(null); }}
               suppressHydrationWarning
               style={{
                 padding: "10px 20px", borderRadius: "8px", fontWeight: 700, fontSize: "13px", cursor: "pointer",
@@ -164,7 +276,7 @@ export default function AttackPage() {
               <Radio size={16} /> Target Live Captured Packet
             </button>
             <button
-              onClick={() => setInputMode("custom")}
+              onClick={() => { setInputMode("custom"); setError(null); }}
               suppressHydrationWarning
               style={{
                 padding: "10px 20px", borderRadius: "8px", fontWeight: 700, fontSize: "13px", cursor: "pointer",
@@ -194,10 +306,10 @@ export default function AttackPage() {
                   </div>
 
                   <p style={{ fontSize: "15px", fontWeight: 800, color: "#fff", margin: "4px 0" }}>
-                    Merchant: {capturedPacket.merchant || "ShopEasy Store"} · Amount: ₹{capturedPacket.amount} · Method: {capturedPacket.method?.toUpperCase()} · {capturedPacket.payment_detail || (capturedPacket.method === "upi" ? `UPI: ${capturedPacket.upi_id}` : `Card: ${capturedPacket.card_name}`)}
+                    Merchant: {capturedPacket.merchant || "ShopEasy Store"} · Amount: ₹{capturedPacket.amount} · Method: {activeMethod} · RSA N={capturedPacket?.raw_payload?.rsa_config?.N || capturedPacket?.raw_payload?.rsa_modulus_n || capturedPacket?.rsa_config?.N || "?"}
                   </p>
                   <p style={{ fontFamily: "monospace", fontSize: "11px", color: "var(--text-muted)", margin: 0, wordBreak: "break-all" }}>
-                    Packet Hash: {capturedPacket.tx_hash}
+                    RSA Ciphertext Hex: {capturedPacket.raw_payload?.encrypted_rsa_hex || capturedPacket.tx_hash}
                   </p>
                 </div>
               ) : (
@@ -217,21 +329,21 @@ export default function AttackPage() {
           ) : (
             <div>
               <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>
-                Paste Raw Wireshark Hex String:
+                Paste Raw Wireshark Hex String (e.g. 000000000000...504f535420...):
               </label>
               <div style={{ marginTop: "8px" }}>
                 <textarea
                   rows={3}
                   value={customHex}
-                  onChange={(e) => setCustomHex(e.target.value)}
-                  placeholder="Paste raw Wireshark hex dump (e.g., 45 00 00 3c 1c 46 40 00 40 06...)"
+                  onChange={(e) => { setCustomHex(e.target.value); setError(null); }}
+                  placeholder="Paste raw Wireshark hex stream (e.g., 0000000000000000000000000800450002d45c3540004006ddec7f0000017f000001add4...)"
                   style={{ width: "100%", padding: "12px", borderRadius: "8px", border: "1px solid var(--border)", background: "rgba(0,0,0,0.5)", color: "#fff", fontFamily: "monospace", fontSize: "12px" }}
                 />
               </div>
             </div>
           )}
 
-          {/* DUAL EXECUTION BUTTONS (EXPLICIT BOOLEAN FOR HYDRATION CONCORDANCE) */}
+          {/* DUAL EXECUTION BUTTONS */}
           <div style={{ display: "flex", gap: "14px", marginTop: "24px", alignItems: "center" }}>
             <button
               onClick={() => startAttack(false)}
@@ -266,7 +378,7 @@ export default function AttackPage() {
         </div>
 
         {error && (
-          <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.4)", color: "#ef4444", marginTop: "20px", fontSize: "14px" }}>
+          <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.5)", color: "#ef4444", marginTop: "20px", fontSize: "14px", fontWeight: 700 }}>
             ⚠️ {error}
           </div>
         )}
@@ -274,7 +386,7 @@ export default function AttackPage() {
 
       {/* SINGLE DYNAMIC ATTACK PANEL BASED ON TRANSACTION ENCRYPTION MODE */}
       <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 24px 60px" }}>
-        {attackResult ? (
+        {attackResult && !error ? (
           <div>
             {!isPqcMode ? (
               /* ── SINGLE RSA-2048 VULNERABLE PANEL (RED TINT) ───────────────── */
@@ -287,7 +399,9 @@ export default function AttackPage() {
                         RSA-2048 Quantum Attack Simulation
                       </h3>
                       <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-                        Targeting Captured Transaction ID: {capturedPacket?.id || "TX-1001"}
+                        {inputMode === "live"
+                          ? `Targeting Captured Transaction ID: ${capturedPacket?.id || "TX-1001"}`
+                          : `Targeting Pasted Wireshark RSA Hex Stream`}
                       </span>
                     </div>
                   </div>
@@ -358,28 +472,40 @@ export default function AttackPage() {
                       </h4>
                     </div>
                     <p style={{ fontSize: "14px", color: "#fff", lineHeight: "1.6", marginBottom: "16px" }}>
-                      Shor&apos;s period-finding algorithm found period r, factored N, recovered private key d, and decrypted your live ShopEasy payment transaction!
+                      Shor&apos;s period-finding algorithm found period r, factored N, recovered private key d, and decrypted your RSA ciphertext payload!
                     </p>
 
-                    {/* Decrypted Payload Reveal from Live Captured Packet */}
+                    {/* Step 5: Actual decrypted payload from Shor's Algorithm */}
                     <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(0,0,0,0.7)", border: "1px solid rgba(239,68,68,0.5)" }}>
                       <span style={{ fontSize: "12px", fontWeight: 800, color: "#ef4444", textTransform: "uppercase" }}>
-                        🔓 Decrypted Live Transaction Payload (Exposed):
+                        🔓 Decrypted RSA Payload (Exposed):
                       </span>
-                      <div style={{ fontFamily: "monospace", fontSize: "14px", color: "#ef4444", marginTop: "8px", lineHeight: "1.8" }}>
-                        <div>Merchant: {capturedPacket?.merchant || "ShopEasy Store"}</div>
-                        <div>Payment Method: {capturedPacket?.method?.toUpperCase() || "CARD"}</div>
-                        {capturedPacket?.method === "upi" ? (
-                          <div>UPI VPA: {capturedPacket?.upi_id || capturedPacket?.payment_detail}</div>
-                        ) : (
-                          <>
-                            <div>Cardholder: {capturedPacket?.card_name}</div>
-                            <div>Card Number: {capturedPacket?.card_number}</div>
-                          </>
-                        )}
-                        <div>Amount Paid: ₹{capturedPacket?.amount}</div>
-                        <div>Status: DECRYPTED & EXPOSED TO ATTACKER</div>
-                      </div>
+                      {attackResult?.decrypted_payload ? (() => {
+                        let parsed: Record<string, string | number> | null = null;
+                        try { parsed = JSON.parse(attackResult.decrypted_payload); } catch { /* not JSON */ }
+                        return (
+                          <div style={{ fontFamily: "monospace", fontSize: "14px", color: "#ef4444", marginTop: "8px", lineHeight: "1.8" }}>
+                            <div>RSA N: {capturedPacket?.raw_payload?.rsa_config?.N} = {attackResult?.factors_found?.join(" × ")}</div>
+                            {parsed ? (
+                              <>
+                                <div>Method: {String(parsed.method ?? "").toUpperCase()}</div>
+                                {parsed.upi_id  && <div>UPI VPA: {parsed.upi_id}</div>}
+                                {parsed.card_number && <div>Card: {parsed.card_number}</div>}
+                                {parsed.card_name && <div>Name: {parsed.card_name}</div>}
+                                {parsed.cvv && <div>CVV: {parsed.cvv}</div>}
+                                <div>Amount: ₹{parsed.amount}</div>
+                              </>
+                            ) : (
+                              <div style={{ wordBreak: "break-all" }}>{attackResult.decrypted_payload}</div>
+                            )}
+                            <div style={{ marginTop: "6px", fontWeight: 700 }}>Status: DECRYPTED &amp; EXPOSED TO ATTACKER</div>
+                          </div>
+                        );
+                      })() : (
+                        <div style={{ color: "#ef4444", marginTop: "8px", fontSize: "13px" }}>
+                          No ciphertext in vault yet. Make a payment on ShopEasy first.
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -462,10 +588,13 @@ export default function AttackPage() {
 
                     <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(0,0,0,0.7)", border: "1px solid rgba(34,197,94,0.5)" }}>
                       <span style={{ fontSize: "12px", fontWeight: 800, color: "#22c55e", textTransform: "uppercase" }}>
-                        🔒 Encrypted Kyber Envelope (100% Unbroken):
+                        🔒 Kyber-768 Ciphertext (Unbreakable by Shor&apos;s):
                       </span>
                       <div style={{ fontFamily: "monospace", fontSize: "13px", color: "#22c55e", marginTop: "8px", wordBreak: "break-all" }}>
-                        0xE3493231C3DD12F8C2958DA0897BBF22272486A1C2625262D4F49C3516E572BFA7D17A994D98C3C3831C1976585881CC...
+                        {capturedPacket?.tx_hash || "(Kyber KEM ciphertext stored in vault)"}
+                      </div>
+                      <div style={{ fontFamily: "monospace", fontSize: "12px", color: "rgba(34,197,94,0.7)", marginTop: "4px" }}>
+                        Payment: {capturedPacket?.payment_summary || ""} · ₹{capturedPacket?.amount}
                       </div>
                     </div>
                   </div>
