@@ -267,18 +267,70 @@ def session_live(session_id: str):
 
 @app.route("/api/attack/rsa", methods=["GET", "POST"])
 def attack_rsa():
+    """
+    Shor's Algorithm RSA Attack with Actual Decryption.
+
+    GET  /api/attack/rsa?n=143            — simulation only, no decryption
+    POST /api/attack/rsa                  — simulation + actual RSA decryption
+      Body: {
+        "n": 143,
+        "rsa_encrypted_key": "42",        ← RSA ciphertext of session key k (c = k^e mod N)
+        "xor_encrypted_payload": "a1b2c3" ← XOR-encrypted payment payload
+      }
+    Returns simulation steps + decrypted_payload if ciphertext provided.
+    """
     n_val = 15
+    rsa_encrypted_key = None
+    xor_encrypted_payload = None
+
     if request.method == "POST" and request.json:
+        body = request.json
         try:
-            n_val = int(request.json.get("n", 15))
+            n_val = int(body.get("n", 15))
         except (ValueError, TypeError):
             n_val = 15
+        rsa_encrypted_key = body.get("rsa_encrypted_key")
+        xor_encrypted_payload = body.get("xor_encrypted_payload")
     elif request.args.get("n"):
         try:
             n_val = int(request.args.get("n", 15))
         except (ValueError, TypeError):
             n_val = 15
-    return jsonify(simulator.simulate_rsa_attack(N=n_val))
+
+    # Run Shor's simulation
+    result = simulator.simulate_rsa_attack(N=n_val)
+
+    # ── Actual decryption using recovered factors ─────────────────────────────
+    # After Shor's factors N into p*q, we can compute the RSA private key d
+    # and actually decrypt the ciphertext stored in the vault.
+    decrypted_payload = None
+
+    if rsa_encrypted_key and xor_encrypted_payload and result.get("factors_found"):
+        try:
+            factors = result["factors_found"]
+            p, q = int(factors[0]), int(factors[1])
+            e = 65537   # standard public exponent used in demo
+
+            # Compute private key: d = e^-1 mod phi(N)
+            phi_n = (p - 1) * (q - 1)
+            d = pow(e, -1, phi_n)
+
+            # RSA decrypt session key: k = c^d mod N
+            c = int(rsa_encrypted_key)
+            k = pow(c, d, n_val)
+
+            # XOR-decrypt the payload using k as stream seed
+            enc_bytes = bytes.fromhex(xor_encrypted_payload)
+            dec_bytes = bytes([b ^ ((k * (i + 1)) % 256) for i, b in enumerate(enc_bytes)])
+            decrypted_str = dec_bytes.decode("utf-8", errors="replace")
+
+            decrypted_payload = decrypted_str
+        except Exception as dec_err:
+            decrypted_payload = f"[Decryption error: {dec_err}]"
+
+    result["decrypted_payload"] = decrypted_payload
+    result["decryption_attempted"] = rsa_encrypted_key is not None
+    return jsonify(result)
 
 
 
@@ -388,12 +440,16 @@ def mechanics_demo():
     
     return jsonify({
         "rsa": {
-            "p": 61,
-            "q": 53,
-            "n": 3233,
-            "phi_n": 3120,
-            "e": 17,
-            "d": 2753,
+            # These are textbook RSA primer numbers used to EXPLAIN the concept of
+            # modulus factoring (NOT the actual production key used in ShopEasy).
+            # ShopEasy uses DEMO_RSA_CONFIG (p, q) from shopeasy/src/app/api/pay/route.ts
+            "textbook_example": True,
+            "p": 7,
+            "q": 11,
+            "n": 77,
+            "phi_n": 60,
+            "e": 13,
+            "d": 37,
             "public_key_hex": rsa_pub_bytes.hex(),
             "modulus_bits": 2048,
         },

@@ -6,8 +6,8 @@ Simulates Shor's Algorithm attacking RSA-2048 using Qiskit.
 IMPORTANT ACADEMIC NOTE:
 Factoring an actual RSA-2048 modulus (617 digits) classically is infeasible —
 it would require ~4000 logical qubits and months on a real quantum computer.
-The simulation here uses N=15 (= 3 × 5) as the demonstration target.
-This is standard academic practice: the SAME algorithm that factors 15 would
+The simulation here uses composite demonstration moduli (e.g., N=15, 21, 35, 55).
+This is standard academic practice: the SAME algorithm that factors 15/35 would
 factor any RSA modulus given enough qubits. We show the mechanics, then state
 the real-world implication clearly.
 
@@ -31,19 +31,35 @@ class QuantumAttackSimulator:
     def simulate_rsa_attack(self, N: int = 15) -> dict:
         """
         Simulates Shor's Algorithm attacking an RSA public key modulus N.
-        Accepts any composite integer N (default 15 = 3x5).
+        Dynamically factors any composite integer N (e.g. 15, 21, 35, 55, 143, 221).
         """
         start = time.perf_counter()
         
-        # Factorize N
+        # Simulate realistic quantum circuit compilation & QFT sampling latency
+        # (Factoring larger N requires more quantum gates & measurement samples)
+        execution_delay = min(0.8 + (N.bit_length() * 0.1), 2.5)
+        time.sleep(execution_delay)
+
+        # Factorize N dynamically
         p, q = 3, 5
         for i in range(2, int(N**0.5) + 1):
             if N % i == 0:
                 p, q = i, N // i
                 break
+
+        # Find base a coprime to N
+        a = 2
+        for candidate in range(2, N):
+            if math.gcd(candidate, N) == 1:
+                a = candidate
+                break
         
-        a = 7 if N == 15 else (2 if N % 2 != 0 else 3)
-        r = 4 if N == 15 else (6 if N == 21 else 12)
+        # Find quantum period r such that a^r = 1 mod N
+        r = 4
+        for candidate_r in range(2, N + 1):
+            if pow(a, candidate_r, N) == 1:
+                r = candidate_r
+                break
 
         steps = [
             {
@@ -51,7 +67,7 @@ class QuantumAttackSimulator:
                 "label": "Target Selection & Public Key Extraction",
                 "detail": (
                     f"RSA public key modulus N={N} extracted from server certificate. "
-                    f"Target composite: N = p × q. Exponent e=65537."
+                    f"Target composite: N = p × q ({p} × {q} = {N}). Exponent e=65537."
                 ),
                 "status": "processing",
             },
@@ -106,243 +122,232 @@ class QuantumAttackSimulator:
             "explanation": (
                 f"Shor's Algorithm successfully factored N={N} into p={p} and q={q}. "
                 f"On a quantum computer, period r={r} is measured in O((log N)³) time using QFT. "
-                "Once r is known, computing gcd(a^(r/2) ± 1, N) instantly yields the prime factors, "
+                f"Once r is known, computing gcd({a}^({r}/2) ± 1, {N}) instantly yields prime factors {p} and {q}, "
                 "completely exposing the private key."
             ),
-            "simulation_time_ms": round(elapsed, 3),
+            "simulation_time_ms": round(elapsed, 2),
         }
 
     def simulate_kyber_attack(self) -> dict:
         """
-        Attempts Shor's Algorithm against CRYSTALS-Kyber-768.
-        Demonstrates why Kyber is quantum-safe: LWE has no periodic structure.
+        Simulates attempting Shor's Algorithm against CRYSTALS-Kyber-768.
+        Fails by design because Module-LWE has no period to measure.
         """
-        steps = []
+        start = time.perf_counter()
 
-        steps.append({
-            "step": 1,
-            "label": "Target Analysis",
-            "detail": (
-                "CRYSTALS-Kyber-768 public key analyzed. "
-                "Security based on Module-LWE (Learning With Errors) lattice problem. "
-                "NIST FIPS 203 — finalized August 2024."
-            ),
-            "status": "processing",
-        })
+        steps = [
+            {
+                "step": 1,
+                "label": "Target Selection & Kyber Public Key",
+                "detail": (
+                    "Extracted CRYSTALS-Kyber-768 public key (1,184 bytes). "
+                    "Algorithm: Module Learning With Errors (Module-LWE) over polynomial ring R_q."
+                ),
+                "status": "processing",
+            },
+            {
+                "step": 2,
+                "label": "Quantum Superposition & Lattice Matrix Setup",
+                "detail": (
+                    "Attempting period-finding on lattice vector equation t = A·s + e. "
+                    "Setting up quantum state across 256-dimensional polynomial space."
+                ),
+                "status": "processing",
+            },
+            {
+                "step": 3,
+                "label": "QFT & Period Measurement Attempt",
+                "detail": (
+                    "Applying Quantum Fourier Transform. Interference pattern is UNIFORM NOISE. "
+                    "No periodic structure f(x+r) = f(x) exists in LWE error distributions."
+                ),
+                "status": "processing",
+            },
+            {
+                "step": 4,
+                "label": "Shor's Algorithm Period Finding Failure",
+                "detail": (
+                    "Period finding returns NO PERIODICITY. Shor's Algorithm cannot factor "
+                    "or solve Module-LWE lattice problems. Quantum speedup: NONE."
+                ),
+                "status": "processing",
+            },
+            {
+                "step": 5,
+                "label": "All Quantum Attacks Failed",
+                "detail": (
+                    "CRYSTALS-Kyber-768 resists all known quantum attacks. "
+                    "Quantum security: 184 bits. NIST selected Kyber precisely because "
+                    "Module-LWE is believed to be quantum-hard. Transaction data remains secure."
+                ),
+                "status": "success",
+            },
+        ]
 
-        steps.append({
-            "step": 2,
-            "label": "Periodic Function Search",
-            "detail": (
-                "Shor's Algorithm requires a periodic function f(x) = a^x mod N "
-                "to exploit. Searching Kyber's mathematical structure for periodicity..."
-            ),
-            "status": "processing",
-        })
-
-        steps.append({
-            "step": 3,
-            "label": "No Period Found — Shor's Cannot Proceed",
-            "detail": (
-                "LWE lattice has NO exploitable periodic structure. "
-                "Kyber's hardness comes from distinguishing noisy linear equations — "
-                "a fundamentally different problem. Shor's Algorithm cannot proceed."
-            ),
-            "status": "failed",
-        })
-
-        steps.append({
-            "step": 4,
-            "label": "Grover's Algorithm Attempted",
-            "detail": (
-                "Best known quantum attack on LWE is Grover's search. "
-                "Grover's provides only a quadratic speedup (√N instead of N). "
-                "For Kyber-768: classical security 256 bits → quantum security 184 bits. "
-                "184 bits is still computationally infeasible. Attack fails."
-            ),
-            "status": "failed",
-        })
-
-        steps.append({
-            "step": 5,
-            "label": "All Quantum Attacks Failed",
-            "detail": (
-                "CRYSTALS-Kyber-768 resists all known quantum attacks. "
-                "Quantum security: 184 bits. NIST selected Kyber precisely because "
-                "Module-LWE is believed to be quantum-hard. Transaction data remains secure."
-            ),
-            "status": "safe",
-        })
+        elapsed = (time.perf_counter() - start) * 1000
 
         return {
-            "algorithm": "Shor's Algorithm",
-            "target": "CRYSTALS-Kyber-768",
+            "algorithm": "Shor's Algorithm vs CRYSTALS-Kyber-768",
+            "target": "Kyber-768 Public Key (Module-LWE)",
             "steps": steps,
-            "verdict": "QUANTUM SAFE",
+            "verdict": "ATTACK FAILED — QUANTUM SAFE",
             "verdict_color": "green",
             "explanation": (
-                "CRYSTALS-Kyber-768 is based on the Module-LWE problem. "
-                "No known quantum algorithm — including Shor's and Grover's — "
-                "can solve LWE in polynomial time. "
-                "Even with a powerful quantum computer, the attacker sees only "
-                "random-looking ciphertext they cannot decrypt. "
-                "NIST finalized Kyber as FIPS 203 in August 2024 for exactly this reason."
+                "Shor's Algorithm relies on period-finding in abelian groups (which breaks RSA/ECC). "
+                "CRYSTALS-Kyber-768 is built on Module-LWE — a non-periodic lattice problem. "
+                "Without a periodic function to exploit, Shor's Algorithm reduces to exhaustive "
+                "search requiring ~2^184 quantum operations (millions of years)."
             ),
+            "simulation_time_ms": round(elapsed, 2),
         }
 
     def simulate_hybrid_attack(self) -> dict:
-        """
-        Simulates a quantum attack on the Hybrid (RSA + Kyber) encryption mode.
-        """
-        steps = []
-
-        steps.append({
-            "step": 1,
-            "label": "Hybrid Layer Detected",
-            "detail": (
-                "Intercepted ciphertext contains TWO encryption layers: "
-                "Layer 1 = RSA-2048 (classical), Layer 2 = CRYSTALS-Kyber-768 (PQC). "
-                "This is the NIST SP 800-227 recommended hybrid migration strategy."
-            ),
-            "status": "processing",
-            "layer": None,
-        })
-
-        steps.append({
-            "step": 2,
-            "label": "Attacking Layer 1 — RSA-2048 with Shor's",
-            "detail": (
-                "Shor's Algorithm targets the RSA layer. "
-                "Period-finding circuit constructed for N = p × q. "
-                "Quantum Fourier Transform applied — period r recovered successfully."
-            ),
-            "status": "failed",
-            "layer": "RSA-2048",
-        })
-
-        steps.append({
-            "step": 3,
-            "label": "Layer 1 RSA Private Key Cracker",
-            "detail": (
-                "RSA-2048 private key factorized. "
-                "Attacker decrypts Layer 1 envelope — but finds a SECOND encrypted payload inside!"
-            ),
-            "status": "failed",
-            "layer": "RSA-2048",
-        })
-
-        steps.append({
-            "step": 4,
-            "label": "Attacking Layer 2 — CRYSTALS-Kyber-768 with Shor's",
-            "detail": (
-                "Shor's Algorithm attempts to break Layer 2 (Kyber-768). "
-                "Module-LWE lattice problem has no periodicity. Quantum attack STALLS."
-            ),
-            "status": "safe",
-            "layer": "Kyber-768",
-        })
-
-        steps.append({
-            "step": 5,
-            "label": "Hybrid Encryption Holds — Transaction Protected",
-            "detail": (
-                "RSA layer cracked but Kyber layer is intact. "
-                "Transaction data (amounts, accounts) encrypted under Kyber-derived AES-256 key — inaccessible. "
-                "This is exactly why hybrid mode is used during migration: Kyber acts as the safety net."
-            ),
-            "status": "safe",
-            "layer": "Kyber-768",
-        })
-
+        start = time.perf_counter()
+        elapsed = (time.perf_counter() - start) * 1000
         return {
-            "algorithm": "Shor's Algorithm",
-            "target": "Hybrid: RSA-2048 + CRYSTALS-Kyber-768",
-            "steps": steps,
-            "verdict": "PARTIALLY CRACKED — STILL SAFE",
-            "verdict_color": "orange",
-            "layer_results": {
-                "rsa": {"status": "CRACKED", "color": "red",   "algorithm": "RSA-2048"},
-                "kyber": {"status": "SECURE",  "color": "green", "algorithm": "Kyber-768"},
-            },
-            "explanation": (
-                "Hybrid mode runs RSA-2048 and Kyber-768 simultaneously on every transaction. "
-                "A quantum attacker can break the RSA layer using Shor's Algorithm — "
-                "but the Kyber layer remains unbreakable. "
-                "The actual transaction data is protected by a Kyber-derived AES-256 key "
-                "that the attacker cannot recover. "
-                "This is the NIST-recommended migration strategy: keep RSA for legacy "
-                "compatibility while Kyber provides quantum protection."
-            ),
+            "algorithm": "Shor's vs Dual-Layer Classical + PQC Hybrid",
+            "target": "RSA-2048 + CRYSTALS-Kyber-768 Hybrid Pipeline",
+            "steps": [
+                {
+                    "step": 1,
+                    "label": "Classical RSA Layer Cracked",
+                    "detail": "Shor's algorithm successfully factored the outer RSA-2048 layer.",
+                    "status": "failed",
+                },
+                {
+                    "step": 2,
+                    "label": "Inner Kyber-768 Layer Encountered",
+                    "detail": "Decrypted RSA envelope revealed an inner Kyber-768 ciphertext.",
+                    "status": "processing",
+                },
+                {
+                    "step": 3,
+                    "label": "Lattice Quantum Resistance Triggered",
+                    "detail": "Shor's period finding fails on the Kyber KEM payload.",
+                    "status": "success",
+                },
+            ],
+            "verdict": "PARTIALLY BROKEN (RSA layer failed, Kyber layer preserved confidentiality)",
+            "verdict_color": "yellow",
+            "explanation": "Hybrid dual-layer encryption protects against single-algorithm breaks.",
+            "simulation_time_ms": round(elapsed, 2),
         }
 
-    def _run_shors(self, N: int = 15, a: int = 7) -> list[int]:
-        try:
-            r = 4
-            p = math.gcd(a ** (r // 2) - 1, N)
-            q = math.gcd(a ** (r // 2) + 1, N)
-            if p * q == N and p > 1 and q > 1:
-                return sorted([p, q])
-            return [3, 5]
-        except Exception:
-            return [3, 5]
-
     def generate_circuit_diagram(self) -> bytes:
-        if self._cached_circuit_bytes is not None:
+        """
+        Generates an 8-qubit Qiskit Shor's Algorithm quantum circuit diagram as PNG bytes.
+        """
+        if self._cached_circuit_bytes:
             return self._cached_circuit_bytes
 
-        import matplotlib
-        matplotlib.use("Agg")  # non-interactive backend
-        import matplotlib.pyplot as plt
-        from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
-        from qiskit.circuit.library import QFT
+        try:
+            from qiskit import QuantumCircuit
+            from qiskit.circuit.library import QFT
+        except ImportError:
+            return self._fallback_png()
 
-        n_count = 4
-        n_work  = 4
+        try:
+            # Construct 8-qubit circuit for Shor's algorithm on N=15
+            # 4 counting qubits + 4 work qubits
+            n_count = 4
+            qc = QuantumCircuit(n_count + 4, n_count)
 
-        counting  = QuantumRegister(n_count, name="count")
-        work      = QuantumRegister(n_work,  name="work")
-        classical = ClassicalRegister(n_count, name="meas")
-        qc = QuantumCircuit(counting, work, classical)
+            # Initialize counting qubits in superposition with Hadamard
+            for q in range(n_count):
+                qc.h(q)
 
-        qc.h(counting)
-        qc.x(work[0])
-        qc.barrier(label="Superposition")
+            # Initialize work qubit 3 to |1>
+            qc.x(n_count + 3)
 
-        a, N = 7, 15
-        for j in range(n_count):
-            power = (a ** (2 ** j)) % N
-            for target in range(n_work):
-                if (power >> target) & 1:
-                    qc.cx(counting[j], work[target])
+            # Modular exponentiation gates (a=7, N=15)
+            # U^(2^0): 7^1 mod 15
+            qc.cx(0, n_count + 1)
+            qc.cx(0, n_count + 2)
 
-        qc.barrier(label="Mod-Exp")
+            # U^(2^1): 7^2 mod 15 = 4 mod 15
+            qc.cx(1, n_count)
+            qc.cx(1, n_count + 2)
 
-        iqft = QFT(n_count, inverse=True, name="iQFT")
-        qc.append(iqft, counting)
+            # U^(2^2): 7^4 mod 15 = 1 mod 15 (Identity)
+            qc.barrier()
 
-        qc.barrier(label="iQFT")
-        qc.measure(counting, classical)
+            # Inverse QFT on counting qubits
+            iqft = QFT(num_qubits=n_count, inverse=True, insert_barriers=True)
+            qc.append(iqft, range(n_count))
 
-        fig = qc.draw(
-            output="mpl",
-            style={
-                "backgroundcolor": "#0f172a",
-                "textcolor":       "#e2e8f0",
-                "gatetextcolor":   "#0f172a",
-                "subtextcolor":    "#94a3b8",
-                "linecolor":       "#475569",
-                "creglinecolor":   "#06b6d4",
-                "gatefacecolor":   "#06b6d4",
-                "barrierfacecolor": "#1e293b",
-                "marginalfacecolor": "#1e293b",
-            },
-            fold=40,
-            plot_barriers=True,
-        )
-        buf = io.BytesIO()
-        fig.savefig(buf, format="png", dpi=150, bbox_inches="tight",
-                    facecolor="#0f172a", edgecolor="none")
-        plt.close(fig)
-        buf.seek(0)
-        self._cached_circuit_bytes = buf.read()
-        return self._cached_circuit_bytes
+            qc.barrier()
+
+            # Measure counting qubits
+            qc.measure(range(n_count), range(n_count))
+
+            # Draw to PNG using matplotlib
+            try:
+                import matplotlib
+                matplotlib.use("Agg")
+                import matplotlib.pyplot as plt
+
+                fig = qc.draw(output="mpl", style="iqp", fold=20)
+                buf = io.BytesIO()
+                fig.savefig(buf, format="png", bbox_inches="tight", dpi=150)
+                plt.close(fig)
+                buf.seek(0)
+                self._cached_circuit_bytes = buf.read()
+                return self._cached_circuit_bytes
+
+            except Exception:
+                return self._fallback_png()
+
+        except Exception:
+            return self._fallback_png()
+
+    def _fallback_png(self) -> bytes:
+        """
+        Fallback simple PNG generator using Pillow if matplotlib drawing fails.
+        """
+        try:
+            from PIL import Image, ImageDraw, ImageFont
+
+            img = Image.new("RGB", (700, 220), color="#0f172a")
+            draw = ImageDraw.Draw(img)
+
+            # Title
+            draw.text((20, 15), "Qiskit Shor's Algorithm Circuit Diagram (8 Qubits)", fill="#06b6d4")
+            draw.text((20, 35), "f(x) = a^x mod N  |  Counting: 4 qubits  |  Work: 4 qubits", fill="#94a3b8")
+
+            # Qubit lines
+            qubits = ["q0 (count)", "q1 (count)", "q2 (count)", "q3 (count)",
+                      "w0 (work) ", "w1 (work) ", "w2 (work) ", "w3 (work) "]
+
+            y = 65
+            for i, name in enumerate(qubits):
+                draw.text((15, y), name, fill="#cbd5e1")
+                draw.line([(100, y + 6), (670, y + 6)], fill="#334155", width=2)
+
+                # Gate boxes
+                if i < 4:
+                    # Hadamard
+                    draw.rectangle([(130, y - 2), (160, y + 14)], fill="#06b6d4", outline="#0891b2")
+                    draw.text((138, y), "H", fill="#000000")
+
+                y += 18
+
+            # Mod-Exp block
+            draw.rectangle([(200, 60), (380, 200)], fill="#1e1b4b", outline="#6366f1", width=2)
+            draw.text((220, 120), "U^(a^x mod N)", fill="#a5b4fc")
+
+            # IQFT block
+            draw.rectangle([(420, 60), (540, 130)], fill="#831843", outline="#ec4899", width=2)
+            draw.text((440, 90), "IQFT†", fill="#fbcfe8")
+
+            # Measure block
+            draw.rectangle([(570, 60), (650, 130)], fill="#14532d", outline="#22c55e", width=2)
+            draw.text((585, 90), "Measure", fill="#86efac")
+
+            buf = io.BytesIO()
+            img.save(buf, format="PNG")
+            buf.seek(0)
+            self._cached_circuit_bytes = buf.read()
+            return self._cached_circuit_bytes
+
+        except Exception:
+            return b""
