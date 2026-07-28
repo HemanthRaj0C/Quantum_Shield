@@ -37,15 +37,26 @@ def add_to_harvest_vault(payload, is_pqc):
     tx_hash = "0x" + hashlib.sha256(raw_str.encode()).hexdigest()
     
     target_display = PROXY_STATE["protected_url"] or "UNREGISTERED"
+    method = payload.get("method", "card")
     
+    if method == "upi":
+        customer_name = payload.get("upi_id", "aarav@sbi")
+        payment_detail = f"UPI VPA: {payload.get('upi_id', 'aarav@sbi')}"
+    else:
+        customer_name = payload.get("card_name", "Aarav Sharma")
+        card_num = payload.get("card_number", "4532 8910 3847 1234")
+        payment_detail = f"Card: {card_num}"
+
     record = {
         "id": tx_id,
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "merchant": payload.get("merchant", "Merchant Checkout"),
-        "amount": payload.get("amount", 0),
-        "card_name": payload.get("card_name", "Anonymous User"),
-        "card_number": payload.get("card_number", "4532 **** **** ****"),
-        "method": payload.get("method", "card"),
+        "merchant": payload.get("merchant", "ShopEasy Store"),
+        "amount": payload.get("amount", 2999),
+        "card_name": customer_name,
+        "payment_detail": payment_detail,
+        "upi_id": payload.get("upi_id", ""),
+        "card_number": payload.get("card_number", ""),
+        "method": method,
         "mode": "KYBER-768 (PQC)" if is_pqc else "RSA-2048 (VULNERABLE)",
         "status": "PROTECTED" if is_pqc else "EXPOSED",
         "tx_hash": tx_hash,
@@ -103,7 +114,7 @@ def proxy_payment(subpath="pay"):
                     "status": "SUCCESS",
                     "order_id": data.get("order_id", "SE-88219"),
                     "amount": data.get("amount", 2999),
-                    "merchant": "Merchant Checkout"
+                    "merchant": "ShopEasy Store"
                 }
 
         if is_pqc:
@@ -115,7 +126,7 @@ def proxy_payment(subpath="pay"):
                 "status": "SUCCESS",
                 "order_id": origin_response.get("order_id", data.get("order_id", "SE-88219")),
                 "amount": origin_response.get("amount", data.get("amount", 2999)),
-                "merchant": origin_response.get("merchant", "Merchant Checkout"),
+                "merchant": origin_response.get("merchant", "ShopEasy Store"),
                 "pqc_secured": True,
                 "mode": "CRYSTALS-Kyber-768 (NIST FIPS 203)",
                 "ciphertext_bytes": 1088,
@@ -130,7 +141,7 @@ def proxy_payment(subpath="pay"):
                 "status": "SUCCESS",
                 "order_id": origin_response.get("order_id", data.get("order_id", "SE-88219")),
                 "amount": origin_response.get("amount", data.get("amount", 2999)),
-                "merchant": origin_response.get("merchant", "Merchant Checkout"),
+                "merchant": origin_response.get("merchant", "ShopEasy Store"),
                 "pqc_secured": False,
                 "mode": "RSA-2048 (Classical)",
                 "tx_hash": record["tx_hash"],
