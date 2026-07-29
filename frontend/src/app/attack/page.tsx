@@ -49,6 +49,10 @@ interface AttackResult {
   simulation_time_ms?: number;
   decrypted_payload?: string | null;
   decryption_attempted?: boolean;
+  intercepted_kyber_ciphertext?: string;
+  ciphertext_source?: string;
+  ciphertext_size_bytes?: number;
+  why_shor_fails?: string;
 }
 
 function isValidHex(str: string): boolean {
@@ -58,6 +62,7 @@ function isValidHex(str: string): boolean {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function parseCustomHexDetails(hexStr: string): any {
+  if (!hexStr.trim()) return null;
   const clean = hexStr.trim().replace(/^0x/i, "").replace(/\s+/g, "");
   let asciiStr = "";
   for (let i = 0; i < clean.length; i += 2) {
@@ -69,13 +74,15 @@ function parseCustomHexDetails(hexStr: string): any {
     }
   }
 
+  // Extract any JSON object from the ASCII stream (HTTP body)
   const startIdx = asciiStr.indexOf('{"');
   const endIdx = asciiStr.lastIndexOf("}");
   if (startIdx !== -1 && endIdx > startIdx) {
     try {
-      return JSON.parse(asciiStr.substring(startIdx, endIdx + 1));
+      const parsed = JSON.parse(asciiStr.substring(startIdx, endIdx + 1));
+      return parsed;
     } catch {
-      // Fallback
+      // Fallback below
     }
   }
 
@@ -86,6 +93,14 @@ function parseCustomHexDetails(hexStr: string): any {
     card_number: null,
     amount: null,
   };
+}
+
+/** Returns true if the pasted hex looks like a Kyber-encrypted packet */
+function parsedIsKyber(parsed: any): boolean {
+  return Boolean(
+    parsed?.kyber_ciphertext ||
+    parsed?.kyber_encrypted_payload
+  );
 }
 
 export default function AttackPage() {
@@ -132,7 +147,13 @@ export default function AttackPage() {
     }
   }
 
-  const isPqcMode = inputMode === "live" && (capturedPacket?.mode?.includes("KYBER") || capturedPacket?.status === "PROTECTED");
+  const customParsed = inputMode === "custom" && customHex.trim() ? parseCustomHexDetails(customHex) : null;
+  const customIsKyber = customParsed ? parsedIsKyber(customParsed) : false;
+
+  const isPqcMode =
+    (inputMode === "live" && (capturedPacket?.mode?.includes("KYBER") || capturedPacket?.status === "PROTECTED")) ||
+    (inputMode === "custom" && customIsKyber);
+
   const isBtnDisabled = mounted ? Boolean(loading || autoRunning || (inputMode === "live" && !capturedPacket)) : false;
 
   async function startAttack(autoRun = false) {
@@ -141,10 +162,7 @@ export default function AttackPage() {
 
     if (inputMode === "custom") {
       const trimmed = customHex.trim();
-      if (!trimmed) {
-        setError("Paste a Wireshark hex payload first.");
-        return;
-      }
+      if (!trimmed) { setError("Paste a Wireshark hex payload first."); return; }
       if (!isValidHex(trimmed)) {
         setError(`Invalid hex — '${trimmed.substring(0, 20)}...' is not a valid hex stream.`);
         return;
@@ -165,56 +183,73 @@ export default function AttackPage() {
       let targetN: number | null = null;
       let rsa_encrypted_key: string | null = null;
       let xor_encrypted_payload: string | null = null;
+      let kyber_ciphertext: string | null = null;
 
       if (inputMode === "live") {
         targetN =
           capturedPacket?.raw_payload?.rsa_config?.N ??
           capturedPacket?.rsa_config?.N ??
           null;
-
         rsa_encrypted_key = capturedPacket?.raw_payload?.rsa_encrypted_key ?? null;
         xor_encrypted_payload = capturedPacket?.raw_payload?.xor_encrypted_payload ?? null;
+        kyber_ciphertext = capturedPacket?.kyber_ciphertext ?? null;
 
-        if (targetN === null) {
+        if (!isPqcMode && targetN === null) {
           throw new Error("Vault record has no rsa_config.N. Make a fresh payment on ShopEasy and refresh.");
         }
       } else {
-        // Custom Mode: Parse from custom hex stream!
+        // ── Custom hex paste mode ─────────────────────────────────────────────
+        // Parse the ASCII text embedded in the raw Wireshark TCP hex stream.
         const parsedCustom = parseCustomHexDetails(customHex);
-        targetN =
-          parsedCustom?.rsa_config?.N ??
-          parsedCustom?.raw_payload?.rsa_config?.N ??
-          256027;
 
-        rsa_encrypted_key =
-          parsedCustom?.rsa_encrypted_key ??
-          parsedCustom?.raw_payload?.rsa_encrypted_key ??
-          null;
-
-        xor_encrypted_payload =
-          parsedCustom?.xor_encrypted_payload ??
-          parsedCustom?.raw_payload?.xor_encrypted_payload ??
-          null;
+        if (parsedIsKyber(parsedCustom)) {
+          // ── KYBER packet pasted ─────────────────────────────────────────────
+          // The hex contains kyber_ciphertext — this is an ML-KEM-768 packet.
+          // Shor's algorithm CANNOT crack it — no N to factor.
+          kyber_ciphertext = parsedCustom?.kyber_ciphertext ?? null;
+        } else {
+          // ── RSA packet pasted ───────────────────────────────────────────────
+          targetN =
+            parsedCustom?.rsa_config?.N ??
+            parsedCustom?.raw_payload?.rsa_config?.N ??
+            256027;
+          rsa_encrypted_key =
+            parsedCustom?.rsa_encrypted_key ??
+            parsedCustom?.raw_payload?.rsa_encrypted_key ??
+            null;
+          xor_encrypted_payload =
+            parsedCustom?.xor_encrypted_payload ??
+            parsedCustom?.raw_payload?.xor_encrypted_payload ??
+            null;
+        }
       }
 
-      // POST the actual RSA ciphertext from live or custom hex payload to the attack endpoint.
-      const endpoint = isPqcMode ? "/api/attack/kyber" : "/api/attack/rsa";
-
+      // Choose endpoint based on whether this is a Kyber or RSA packet
       let res: Response;
-      if (!isPqcMode && targetN !== null) {
-        const ciphertext = {
-          n: targetN,
-          rsa_encrypted_key: rsa_encrypted_key,
-          xor_encrypted_payload: xor_encrypted_payload,
-        };
-        res = await fetch(endpoint, {
+      if (isPqcMode) {
+        // Kyber packet — call /api/attack/kyber which returns ATTACK FAILED — QUANTUM SAFE
+        // Pass kyber_ciphertext preview so the UI can show it
+        res = await fetch("/api/attack/kyber", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(ciphertext),
+          body: JSON.stringify({
+            kyber_ciphertext: kyber_ciphertext ?? "",
+            source: inputMode === "custom" ? "wireshark_paste" : "live_vault",
+          }),
         });
       } else {
-        res = await fetch(endpoint);
+        // RSA packet — run Shor's attack
+        res = await fetch("/api/attack/rsa", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            n: targetN,
+            rsa_encrypted_key,
+            xor_encrypted_payload,
+          }),
+        });
       }
+
       if (!res.ok) throw new Error("Attack simulation API returned an error.");
       const data = await res.json();
 
@@ -583,22 +618,52 @@ export default function AttackPage() {
                       </h4>
                     </div>
                     <p style={{ fontSize: "14px", color: "#fff", lineHeight: "1.6", marginBottom: "16px" }}>
-                      Shor&apos;s period-finding algorithm fails completely. Kyber-768 relies on 256-dimensional polynomial matrix equations (Module-LWE) with 184 bits of quantum security.
+                      {attackResult.why_shor_fails ||
+                        "Shor\u2019s period-finding algorithm fails completely. Kyber-768 relies on 256-dimensional polynomial matrix equations (Module-LWE) with 184 bits of quantum security."}
                     </p>
 
-                    <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(0,0,0,0.7)", border: "1px solid rgba(34,197,94,0.5)" }}>
-                      <span style={{ fontSize: "12px", fontWeight: 800, color: "#22c55e", textTransform: "uppercase" }}>
-                        🔒 Kyber-768 Ciphertext (Unbreakable by Shor&apos;s):
-                      </span>
-                      <div style={{ fontFamily: "monospace", fontSize: "13px", color: "#22c55e", marginTop: "8px", wordBreak: "break-all" }}>
-                        {capturedPacket?.tx_hash || "(Kyber KEM ciphertext stored in vault)"}
-                      </div>
-                      <div style={{ fontFamily: "monospace", fontSize: "12px", color: "rgba(34,197,94,0.7)", marginTop: "4px" }}>
-                        Payment: {capturedPacket?.payment_summary || ""} · ₹{capturedPacket?.amount}
-                      </div>
-                    </div>
+                    {/* Show actual intercepted ciphertext — from paste or live vault */}
+                    {(() => {
+                      const ct =
+                        attackResult.intercepted_kyber_ciphertext ||
+                        capturedPacket?.kyber_ciphertext ||
+                        capturedPacket?.tx_hash ||
+                        null;
+                      const source =
+                        attackResult.ciphertext_source ||
+                        (inputMode === "custom" ? "Pasted from Wireshark TCP hex stream" : "Auto-captured from proxy vault");
+                      const sizeBytes =
+                        attackResult.ciphertext_size_bytes ||
+                        (ct ? Math.floor(ct.length / 2) : null);
+                      return (
+                        <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(0,0,0,0.7)", border: "1px solid rgba(34,197,94,0.5)" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                            <span style={{ fontSize: "12px", fontWeight: 800, color: "#22c55e", textTransform: "uppercase" as const }}>
+                              🔒 ML-KEM-768 Ciphertext Intercepted (Unreadable by Shor&apos;s):
+                            </span>
+                            {sizeBytes && (
+                              <span style={{ fontSize: "11px", color: "rgba(34,197,94,0.7)", fontFamily: "monospace" }}>
+                                {sizeBytes} bytes · {source}
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontFamily: "monospace", fontSize: "12px", color: "#22c55e", wordBreak: "break-all" as const, maxHeight: "80px", overflow: "hidden" }}>
+                            {ct ? ct.substring(0, 128) + "..." : "(no ciphertext captured)"}
+                          </div>
+                          {capturedPacket?.payment_summary && inputMode === "live" && (
+                            <div style={{ fontFamily: "monospace", fontSize: "12px", color: "rgba(34,197,94,0.7)", marginTop: "4px" }}>
+                              Payment: {capturedPacket.payment_summary} · ₹{capturedPacket.amount}
+                            </div>
+                          )}
+                          <div style={{ marginTop: "10px", padding: "8px 12px", borderRadius: "6px", background: "rgba(34,197,94,0.08)", fontSize: "11px", color: "rgba(34,197,94,0.8)" }}>
+                            ⚛ No N = p×q exists in this ciphertext. Shor&apos;s algorithm has no structure to exploit. The shared secret is mathematically irrecoverable without the secret key.
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
+
 
                 {/* Manual Next Button */}
                 {currentStep < 5 && (

@@ -4,23 +4,12 @@ import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import {
-  Activity,
-  CheckCircle,
-  ArrowRight,
-  Download,
-  Loader2,
-  Code,
-  Shield,
-  Layers,
-  Search,
-  ShieldAlert,
-  ShieldCheck,
-  AlertTriangle,
-  FileText,
-  Terminal,
+  Activity, CheckCircle, ArrowRight, Download, Loader2, Code, Shield,
+  Layers, Search, ShieldAlert, ShieldCheck, AlertTriangle, FileText,
+  Terminal, Database, Power, RefreshCw, Lock, Unlock, Zap, Clock, Hash, Eye,
 } from "lucide-react";
 
-/* ─── Types ─────────────────────────────────────────────────────────────── */
+/* ─── Types ──────────────────────────────────────────────────────────────── */
 interface ScanResult {
   algorithm: string;
   risk_level: "HIGH" | "MEDIUM" | "LOW";
@@ -29,37 +18,263 @@ interface ScanResult {
   recommended_replacement: string;
   action_required: boolean;
 }
+interface MigrationStep { step: number; title: string; description: string; status: string; }
+interface MigrationResponse { current_algorithm: string; scan_result: ScanResult; steps: MigrationStep[]; generated_at: string; }
+interface VaultRecord {
+  id: string; timestamp: string; merchant: string; amount: number; method: string;
+  payment_summary: string; mode: string; status: "PROTECTED" | "EXPOSED"; tx_hash: string;
+  raw_payload?: { rsa_encrypted_key?: string; xor_encrypted_payload?: string; rsa_config?: { N?: number; p?: number; q?: number; e?: number; }; };
+}
+interface ProxyStatus { service: string; port: number; mode: string; pqc_active: boolean; harvested_count: number; active_since: string; }
 
-interface MigrationStep {
-  step: number;
-  title: string;
-  description: string;
-  status: string;
+const ALGORITHMS = ["RSA-2048","RSA-4096","ECDSA-P256","ECDH-P256","AES-128","AES-256","SHA-1","CRYSTALS-Kyber-768"];
+type Tab = "vault" | "proxy" | "audit";
+
+/* ─── Tab: Harvest Vault ─────────────────────────────────────────────────── */
+function HarvestVaultTab() {
+  const [vault, setVault] = useState<VaultRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [clearing, setClearing] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  async function fetchVault() {
+    setLoading(true);
+    try {
+      const res = await fetch("http://localhost:8443/api/proxy/vault");
+      if (res.ok) { const data = await res.json(); setVault(data.vault || []); }
+    } catch { /* proxy may be starting */ }
+    finally { setLoading(false); }
+  }
+
+  async function clearVault() {
+    setClearing(true);
+    try { await fetch("http://localhost:8443/api/proxy/vault/clear", { method: "POST" }); setVault([]); }
+    catch { /* ignore */ }
+    finally { setClearing(false); }
+  }
+
+  useEffect(() => { fetchVault(); }, []);
+
+  return (
+    <div>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"24px", flexWrap:"wrap", gap:"12px" }}>
+        <div>
+          <h2 style={{ fontSize:"20px", fontWeight:800, marginBottom:"4px" }}>Intercepted Transaction Vault</h2>
+          <p style={{ fontSize:"13px", color:"var(--text-muted)" }}>Every payment flowing through the proxy on port <code style={{ color:"var(--cyan)" }}>8443</code> is logged here.</p>
+        </div>
+        <div style={{ display:"flex", gap:"10px" }}>
+          <button onClick={fetchVault} disabled={loading} suppressHydrationWarning className="btn-outline" style={{ padding:"8px 16px", fontSize:"13px" }}>
+            <RefreshCw size={14} style={{ animation: loading ? "spin 0.7s linear infinite" : "none" }} /> Refresh
+          </button>
+          <button onClick={clearVault} disabled={clearing || vault.length === 0} suppressHydrationWarning className="btn-outline" style={{ padding:"8px 16px", fontSize:"13px", borderColor:"rgba(239,68,68,0.4)", color:"#ef4444" }}>
+            {clearing ? <Loader2 size={14} style={{ animation:"spin 0.7s linear infinite" }} /> : <Database size={14} />} Clear Vault
+          </button>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="glass" style={{ padding:"64px", textAlign:"center" }}>
+          <Loader2 size={32} color="var(--cyan)" style={{ margin:"0 auto 12px", animation:"spin 0.7s linear infinite" }} />
+          <p style={{ color:"var(--text-secondary)" }}>Connecting to proxy vault...</p>
+        </div>
+      ) : vault.length === 0 ? (
+        <div className="glass" style={{ padding:"64px", textAlign:"center" }}>
+          <Database size={40} color="var(--text-muted)" style={{ margin:"0 auto 16px", opacity:0.4 }} />
+          <h3 style={{ fontSize:"18px", fontWeight:700, marginBottom:"8px" }}>No Transactions Captured Yet</h3>
+          <p style={{ color:"var(--text-muted)", fontSize:"14px" }}>
+            Go to <strong style={{ color:"var(--cyan)" }}>ShopEasy (localhost:3001)</strong> and complete a payment to see it here.
+          </p>
+        </div>
+      ) : (
+        <div style={{ display:"flex", flexDirection:"column", gap:"12px" }}>
+          {vault.map((tx) => {
+            const isExposed = tx.status === "EXPOSED";
+            const isOpen = expanded === tx.id;
+            return (
+              <div key={tx.id} className="glass" onClick={() => setExpanded(isOpen ? null : tx.id)}
+                style={{ padding:"20px 24px", cursor:"pointer", transition:"all 0.2s",
+                  border:`1px solid ${isExposed ? "rgba(239,68,68,0.3)" : "rgba(34,197,94,0.25)"}`,
+                  background: isExposed ? "rgba(239,68,68,0.04)" : "rgba(34,197,94,0.04)" }}>
+                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:"12px" }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:"16px" }}>
+                    {isExposed ? <Unlock size={22} color="#ef4444" /> : <Lock size={22} color="#22c55e" />}
+                    <div>
+                      <div style={{ display:"flex", alignItems:"center", gap:"8px", marginBottom:"3px" }}>
+                        <span style={{ fontWeight:700, fontSize:"15px" }}>{tx.id}</span>
+                        <span style={{ padding:"2px 8px", borderRadius:"4px", fontSize:"10px", fontWeight:800, textTransform:"uppercase" as const,
+                          background: isExposed ? "rgba(239,68,68,0.15)" : "rgba(34,197,94,0.15)",
+                          color: isExposed ? "#ef4444" : "#22c55e" }}>
+                          {tx.status}
+                        </span>
+                      </div>
+                      <p style={{ fontSize:"12px", color:"var(--text-muted)" }}>
+                        {tx.timestamp} · {tx.merchant} · {tx.method.toUpperCase()} · ₹{tx.amount}
+                      </p>
+                    </div>
+                  </div>
+                  <div style={{ display:"flex", alignItems:"center", gap:"12px" }}>
+                    <span style={{ fontSize:"12px", color:"var(--text-muted)", fontFamily:"monospace" }}>{tx.mode}</span>
+                    <Eye size={14} color="var(--text-muted)" style={{ opacity:0.5 }} />
+                  </div>
+                </div>
+
+                {isOpen && (
+                  <div style={{ marginTop:"16px", paddingTop:"16px", borderTop:"1px solid var(--border)", display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px" }}>
+                    <div style={{ padding:"12px", borderRadius:"8px", background:"rgba(0,0,0,0.4)" }}>
+                      <p style={{ fontSize:"10px", fontWeight:700, color:"var(--text-muted)", textTransform:"uppercase" as const, marginBottom:"4px" }}>TX Hash</p>
+                      <p style={{ fontFamily:"monospace", fontSize:"11px", color:"var(--text-secondary)", wordBreak:"break-all" as const }}>{tx.tx_hash}</p>
+                    </div>
+                    <div style={{ padding:"12px", borderRadius:"8px", background:"rgba(0,0,0,0.4)" }}>
+                      <p style={{ fontSize:"10px", fontWeight:700, color:"var(--text-muted)", textTransform:"uppercase" as const, marginBottom:"4px" }}>RSA Ciphertext (k^e mod N)</p>
+                      <p style={{ fontFamily:"monospace", fontSize:"11px", color: isExposed ? "#ef4444" : "#22c55e", wordBreak:"break-all" as const }}>
+                        {tx.raw_payload?.rsa_encrypted_key ? `c = ${tx.raw_payload.rsa_encrypted_key} (N=${tx.raw_payload?.rsa_config?.N})` : "—"}
+                      </p>
+                    </div>
+                    <div style={{ padding:"12px", borderRadius:"8px", background:"rgba(0,0,0,0.4)", gridColumn:"1/-1" }}>
+                      <p style={{ fontSize:"10px", fontWeight:700, color:"var(--text-muted)", textTransform:"uppercase" as const, marginBottom:"4px" }}>XOR-Encrypted Payload (first 64 bytes)</p>
+                      <p style={{ fontFamily:"monospace", fontSize:"11px", color:"var(--text-secondary)", wordBreak:"break-all" as const }}>
+                        {tx.raw_payload?.xor_encrypted_payload?.slice(0, 128) ?? "—"}...
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
-interface MigrationResponse {
-  current_algorithm: string;
-  scan_result: ScanResult;
-  steps: MigrationStep[];
-  generated_at: string;
+/* ─── Tab: Proxy Control ─────────────────────────────────────────────────── */
+function ProxyControlTab() {
+  const [status, setStatus] = useState<ProxyStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [toggling, setToggling] = useState(false);
+  const [lastAction, setLastAction] = useState<string | null>(null);
+
+  async function fetchStatus() {
+    setLoading(true);
+    try {
+      const res = await fetch("http://localhost:8443/api/proxy/status");
+      if (res.ok) setStatus(await res.json());
+      else setStatus(null);
+    } catch { setStatus(null); }
+    finally { setLoading(false); }
+  }
+
+  async function toggleMode(newMode: "RSA_ONLY" | "KYBER_PQC") {
+    setToggling(true);
+    try {
+      const res = await fetch("http://localhost:8443/api/proxy/activate", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: newMode }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setLastAction(`Switched to ${data.mode} at ${data.active_since}`);
+        await fetchStatus();
+      }
+    } catch { /* ignore */ }
+    finally { setToggling(false); }
+  }
+
+  useEffect(() => { fetchStatus(); }, []);
+
+  const isKyber = status?.pqc_active;
+
+  return (
+    <div>
+      <div style={{ marginBottom:"24px" }}>
+        <h2 style={{ fontSize:"20px", fontWeight:800, marginBottom:"4px" }}>Live Proxy Mode Controller</h2>
+        <p style={{ fontSize:"13px", color:"var(--text-muted)" }}>
+          Toggle QuantumShield Reverse Proxy between classical RSA (vulnerable) and Kyber-768 PQC (quantum-safe) in real time.
+        </p>
+      </div>
+
+      {loading ? (
+        <div className="glass" style={{ padding:"64px", textAlign:"center" }}>
+          <Loader2 size={32} color="var(--cyan)" style={{ margin:"0 auto 12px", animation:"spin 0.7s linear infinite" }} />
+          <p style={{ color:"var(--text-secondary)" }}>Connecting to proxy at localhost:8443...</p>
+        </div>
+      ) : !status ? (
+        <div className="glass" style={{ padding:"40px", textAlign:"center" }}>
+          <AlertTriangle size={36} color="#f97316" style={{ margin:"0 auto 12px" }} />
+          <h3 style={{ fontSize:"16px", fontWeight:700, marginBottom:"8px" }}>Proxy Not Reachable</h3>
+          <p style={{ fontSize:"13px", color:"var(--text-muted)", marginBottom:"16px" }}>
+            Make sure <code style={{ color:"var(--cyan)" }}>python proxy_server.py</code> is running in the backend folder.
+          </p>
+          <button onClick={fetchStatus} className="btn-outline" style={{ padding:"8px 20px" }}>
+            <RefreshCw size={14} /> Retry Connection
+          </button>
+        </div>
+      ) : (
+        <div style={{ display:"flex", flexDirection:"column", gap:"24px" }}>
+          {/* Big mode badge */}
+          <div className="glass" style={{ padding:"40px", textAlign:"center",
+            border:`2px solid ${isKyber ? "rgba(34,197,94,0.4)" : "rgba(239,68,68,0.4)"}`,
+            background: isKyber ? "rgba(34,197,94,0.05)" : "rgba(239,68,68,0.05)" }}>
+            {isKyber ? <ShieldCheck size={56} color="#22c55e" style={{ margin:"0 auto 16px" }} /> : <ShieldAlert size={56} color="#ef4444" style={{ margin:"0 auto 16px" }} />}
+            <h2 style={{ fontSize:"28px", fontWeight:900, marginBottom:"8px", color: isKyber ? "#22c55e" : "#ef4444" }}>
+              {isKyber ? "QUANTUM-SAFE MODE" : "VULNERABLE MODE"}
+            </h2>
+            <p style={{ fontSize:"15px", color:"var(--text-secondary)", marginBottom:"6px" }}>
+              {isKyber ? "Proxy wrapping all transactions with CRYSTALS-Kyber-768 KEM envelope" : "Proxy logging RSA-2048 ciphertext — exposed to Shor's Algorithm"}
+            </p>
+            <p style={{ fontSize:"12px", color:"var(--text-muted)" }}>Active since: {status.active_since} · {status.harvested_count} transactions harvested</p>
+          </div>
+
+          {/* Toggle buttons */}
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"16px" }}>
+            {[
+              { mode:"RSA_ONLY" as const, icon:<Unlock size={28} />, label:"RSA-2048 Only", sub:"Classical RSA — Vulnerable to Shor's", color:"#ef4444", active:!isKyber },
+              { mode:"KYBER_PQC" as const, icon: toggling ? <Loader2 size={28} style={{ animation:"spin 0.7s linear infinite" }} /> : <Lock size={28} />, label:"CRYSTALS-Kyber-768", sub:"Post-Quantum Safe — NIST FIPS 203", color:"#22c55e", active:Boolean(isKyber) },
+            ].map(({ mode, icon, label, sub, color, active }) => (
+              <button key={mode} onClick={() => toggleMode(mode)} disabled={toggling || active} suppressHydrationWarning
+                style={{ padding:"20px", borderRadius:"14px", cursor: active ? "default" : "pointer",
+                  border:`2px solid ${active ? `${color}99` : "var(--border)"}`,
+                  background: active ? `${color}18` : "rgba(255,255,255,0.02)",
+                  color: active ? color : "var(--text-muted)", fontWeight:700, fontSize:"15px",
+                  display:"flex", flexDirection:"column" as const, alignItems:"center", gap:"10px",
+                  transition:"all 0.2s", opacity: active ? 1 : 0.6 }}>
+                {icon}
+                {label}
+                <span style={{ fontSize:"11px", fontWeight:500, opacity:0.8 }}>{sub}</span>
+                {active && (
+                  <span style={{ padding:"3px 10px", borderRadius:"4px", fontSize:"10px", fontWeight:800,
+                    background:`${color}33`, color }}>● CURRENT</span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* Stats row */}
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:"14px" }}>
+            {[
+              { icon:<Power size={16} />, label:"Service", value:status.service },
+              { icon:<Hash size={16} />, label:"Port", value:`localhost:${status.port}` },
+              { icon:<Clock size={16} />, label:"Transactions Logged", value:`${status.harvested_count}` },
+            ].map((item, i) => (
+              <div key={i} style={{ padding:"16px", borderRadius:"10px", background:"rgba(255,255,255,0.03)", border:"1px solid var(--border)" }}>
+                <div style={{ display:"flex", alignItems:"center", gap:"8px", marginBottom:"6px" }}>
+                  <span style={{ color:"var(--cyan)" }}>{item.icon}</span>
+                  <span style={{ fontSize:"11px", fontWeight:700, textTransform:"uppercase" as const, letterSpacing:"0.06em", color:"var(--text-muted)" }}>{item.label}</span>
+                </div>
+                <p style={{ fontSize:"13px", fontWeight:600, color:"#fff" }}>{item.value}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
-const ALGORITHMS = [
-  "RSA-2048",
-  "RSA-4096",
-  "ECDSA-P256",
-  "ECDH-P256",
-  "AES-128",
-  "AES-256",
-  "SHA-1",
-  "CRYSTALS-Kyber-768",
-];
-
-function MigrationHubContent() {
+/* ─── Tab: Algorithm Audit ───────────────────────────────────────────────── */
+function AlgorithmAuditTab() {
   const searchParams = useSearchParams();
-  const initialAlgo  = searchParams.get("algo") || "RSA-2048";
-
-  const [selectedAlgo, setSelectedAlgo] = useState<string>(initialAlgo);
+  const [selectedAlgo, setSelectedAlgo] = useState<string>(searchParams.get("algo") || "RSA-2048");
   const [customAlgo, setCustomAlgo]     = useState<string>("");
   const [loading, setLoading]           = useState(false);
   const [downloading, setDownloading]   = useState(false);
@@ -69,51 +284,30 @@ function MigrationHubContent() {
 
   async function auditAndMigrate(algoName: string) {
     if (!algoName) return;
-    setLoading(true);
-    setError(null);
+    setLoading(true); setError(null);
     try {
-      const res = await fetch("/api/migrate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ algorithm: algoName }),
-      });
+      const res = await fetch("/api/migrate", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ algorithm: algoName }) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data: MigrationResponse = await res.json();
-      setPlan(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load migration assessment");
-    } finally {
-      setLoading(false);
-    }
+      setPlan(await res.json());
+    } catch (err) { setError(err instanceof Error ? err.message : "Failed to load migration assessment"); }
+    finally { setLoading(false); }
   }
 
-  useEffect(() => {
-    auditAndMigrate(selectedAlgo);
-  }, [selectedAlgo]);
+  useEffect(() => { auditAndMigrate(selectedAlgo); }, [selectedAlgo]);
 
   async function handleDownloadPDF() {
     setDownloading(true);
     try {
       const target = customAlgo || selectedAlgo;
-      const res = await fetch("/api/report", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ algorithm: target }),
-      });
+      const res = await fetch("/api/report", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ algorithm: target }) });
       if (!res.ok) throw new Error("Failed to generate PDF");
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
+      const a = document.createElement("a"); a.href = url;
       a.download = `QuantumShield_Migration_${target}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    } catch {
-      alert("Failed to download PDF report");
-    } finally {
-      setDownloading(false);
-    }
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch { alert("Failed to download PDF report"); }
+    finally { setDownloading(false); }
   }
 
   const getRiskIcon = (level: string) => {
@@ -121,7 +315,6 @@ function MigrationHubContent() {
     if (level === "MEDIUM") return <AlertTriangle size={28} color="#f97316" />;
     return <ShieldCheck size={28} color="#22c55e" />;
   };
-
   const getRiskBadge = (level: string) => {
     if (level === "HIGH")   return <span className="badge badge-red"><ShieldAlert size={12} /> HIGH QUANTUM RISK</span>;
     if (level === "MEDIUM") return <span className="badge badge-orange"><AlertTriangle size={12} /> MEDIUM RISK</span>;
@@ -129,292 +322,199 @@ function MigrationHubContent() {
   };
 
   return (
-    <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "48px 24px 60px" }}>
-      {/* Header */}
-      <div style={{ marginBottom: "36px" }}>
-        <div className="badge badge-cyan" style={{ marginBottom: "16px" }}>
-          <Activity size={12} /> Unified Migration & Vulnerability Hub
-        </div>
-        <h1 style={{ fontSize: "clamp(28px, 4vw, 44px)", marginBottom: "12px" }}>
-          Cryptographic Audit & Migration Wizard
-        </h1>
-        <p style={{ color: "var(--text-secondary)", fontSize: "16px", maxWidth: "680px", lineHeight: "1.6" }}>
-          Audit legacy algorithms, evaluate quantum vulnerabilities, inspect 5-phase migration roadmaps, view 1-line Drop-in SDK code diffs, and export compliance PDF documentation.
-        </p>
-      </div>
-
-      {/* Algorithm Selector Card */}
-      <div className="glass" style={{ padding: "28px", marginBottom: "32px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>
+    <div>
+      <div className="glass" style={{ padding:"28px", marginBottom:"28px" }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"16px", flexWrap:"wrap", gap:"12px" }}>
           <div>
-            <h2 style={{ fontSize: "16px", fontWeight: 700 }}>Select Algorithm to Audit</h2>
-            <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>Choose a preset standard or enter a custom algorithm</p>
+            <h2 style={{ fontSize:"18px", fontWeight:700, marginBottom:"4px" }}>Select Algorithm to Audit</h2>
+            <p style={{ fontSize:"12px", color:"var(--text-muted)" }}>Choose a preset standard or enter a custom algorithm</p>
           </div>
           {plan && (
-            <button onClick={handleDownloadPDF} disabled={downloading || loading} className="btn-primary">
-              {downloading ? (
-                <><Loader2 size={16} style={{ animation: "spin 0.7s linear infinite" }} /> Generating PDF...</>
-              ) : (
-                <><Download size={16} /> Export Compliance PDF Report</>
-              )}
+            <button onClick={handleDownloadPDF} disabled={downloading || loading} suppressHydrationWarning className="btn-primary">
+              {downloading ? <><Loader2 size={16} style={{ animation:"spin 0.7s linear infinite" }} /> Generating PDF...</> : <><Download size={16} /> Export Compliance PDF</>}
             </button>
           )}
         </div>
-
-        {/* Preset Selector */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "20px" }}>
+        <div style={{ display:"flex", flexWrap:"wrap", gap:"8px", marginBottom:"20px" }}>
           {ALGORITHMS.map((algo) => {
             const active = selectedAlgo === algo && !customAlgo;
             return (
-              <button
-                key={algo}
-                type="button"
-                onClick={() => {
-                  setSelectedAlgo(algo);
-                  setCustomAlgo("");
-                  auditAndMigrate(algo);
-                }}
-                style={{
-                  padding: "8px 14px",
-                  borderRadius: "8px",
-                  fontSize: "13px",
-                  fontWeight: 600,
-                  border: `1px solid ${active ? "var(--cyan)" : "var(--border)"}`,
+              <button key={algo} type="button" onClick={() => { setSelectedAlgo(algo); setCustomAlgo(""); auditAndMigrate(algo); }}
+                style={{ padding:"8px 14px", borderRadius:"8px", fontSize:"13px", fontWeight:600, cursor:"pointer", transition:"all 0.2s",
+                  border:`1px solid ${active ? "var(--cyan)" : "var(--border)"}`,
                   background: active ? "var(--cyan-glow)" : "rgba(255,255,255,0.02)",
-                  color: active ? "var(--cyan)" : "var(--text-secondary)",
-                  cursor: "pointer",
-                  transition: "all 0.2s",
-                }}
-              >
+                  color: active ? "var(--cyan)" : "var(--text-secondary)" }}>
                 {algo}
               </button>
             );
           })}
         </div>
-
-        {/* Custom Input */}
-        <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
-          <input
-            type="text"
-            placeholder="Or enter custom algorithm name (e.g. RSA-1024, Ed25519)..."
-            value={customAlgo}
+        <div style={{ display:"flex", gap:"12px", alignItems:"center" }}>
+          <input type="text" placeholder="Or enter custom algorithm (e.g. RSA-1024, Ed25519)..." value={customAlgo}
             onChange={(e) => setCustomAlgo(e.target.value)}
-            style={{
-              flex: 1,
-              padding: "10px 14px",
-              borderRadius: "10px",
-              border: "1px solid var(--border)",
-              background: "rgba(255,255,255,0.03)",
-              color: "#fff",
-              fontSize: "14px",
-              outline: "none",
-            }}
-          />
+            style={{ flex:1, padding:"10px 14px", borderRadius:"10px", border:"1px solid var(--border)", background:"rgba(255,255,255,0.03)", color:"#fff", fontSize:"14px", outline:"none" }} />
           {customAlgo && (
-            <button
-              onClick={() => auditAndMigrate(customAlgo)}
-              className="btn-outline"
-              style={{ padding: "10px 18px", fontSize: "13px" }}
-            >
-              <Search size={14} /> Audit Algorithm
+            <button onClick={() => auditAndMigrate(customAlgo)} className="btn-outline" style={{ padding:"10px 18px", fontSize:"13px" }}>
+              <Search size={14} /> Audit
             </button>
           )}
         </div>
       </div>
 
       {loading && (
-        <div className="glass" style={{ padding: "64px", textAlign: "center" }}>
-          <Loader2 size={40} color="var(--cyan)" style={{ margin: "0 auto 16px", animation: "spin 0.7s linear infinite" }} />
-          <p style={{ fontSize: "16px", fontWeight: 600 }}>Analyzing cryptographic dependencies and generating roadmap...</p>
+        <div className="glass" style={{ padding:"64px", textAlign:"center" }}>
+          <Loader2 size={40} color="var(--cyan)" style={{ margin:"0 auto 16px", animation:"spin 0.7s linear infinite" }} />
+          <p style={{ fontSize:"16px", fontWeight:600 }}>Analyzing cryptographic dependencies...</p>
         </div>
       )}
 
       {error && (
-        <div style={{ padding: "16px", borderRadius: "10px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#ef4444", marginBottom: "24px" }}>
-          ⚠ {error}
-        </div>
+        <div style={{ padding:"16px", borderRadius:"10px", background:"rgba(239,68,68,0.1)", border:"1px solid rgba(239,68,68,0.3)", color:"#ef4444", marginBottom:"24px" }}>⚠ {error}</div>
       )}
 
       {plan && !loading && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "28px" }}>
-          
-          {/* Audit Result Card */}
-          <div
-            className="glass"
-            style={{
-              padding: "32px",
-              border: `1px solid ${plan.scan_result.risk_color === "red" ? "rgba(239,68,68,0.3)" : plan.scan_result.risk_color === "orange" ? "rgba(249,115,22,0.3)" : "rgba(34,197,94,0.3)"}`,
-              background: plan.scan_result.risk_color === "red" ? "rgba(239,68,68,0.04)" : plan.scan_result.risk_color === "orange" ? "rgba(249,115,22,0.04)" : "rgba(34,197,94,0.04)",
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "20px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+        <div style={{ display:"flex", flexDirection:"column", gap:"28px" }}>
+          <div className="glass" style={{ padding:"32px",
+            border:`1px solid ${plan.scan_result.risk_color === "red" ? "rgba(239,68,68,0.3)" : plan.scan_result.risk_color === "orange" ? "rgba(249,115,22,0.3)" : "rgba(34,197,94,0.3)"}`,
+            background: plan.scan_result.risk_color === "red" ? "rgba(239,68,68,0.04)" : plan.scan_result.risk_color === "orange" ? "rgba(249,115,22,0.04)" : "rgba(34,197,94,0.04)" }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:"20px" }}>
+              <div style={{ display:"flex", alignItems:"center", gap:"14px" }}>
                 {getRiskIcon(plan.scan_result.risk_level)}
                 <div>
-                  <h2 style={{ fontSize: "22px", fontWeight: 800 }}>{plan.current_algorithm}</h2>
-                  <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>Post-Quantum Cryptographic Assessment</p>
+                  <h2 style={{ fontSize:"22px", fontWeight:800 }}>{plan.current_algorithm}</h2>
+                  <p style={{ fontSize:"12px", color:"var(--text-muted)" }}>Post-Quantum Cryptographic Assessment</p>
                 </div>
               </div>
               {getRiskBadge(plan.scan_result.risk_level)}
             </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
-              <div style={{ padding: "16px", borderRadius: "10px", background: "rgba(0,0,0,0.3)", border: "1px solid var(--border)" }}>
-                <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                  Mathematical Risk Reason
-                </span>
-                <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "6px", lineHeight: "1.6" }}>
-                  {plan.scan_result.reason}
-                </p>
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"20px" }}>
+              <div style={{ padding:"16px", borderRadius:"10px", background:"rgba(0,0,0,0.3)", border:"1px solid var(--border)" }}>
+                <span style={{ fontSize:"11px", fontWeight:700, color:"var(--text-muted)", textTransform:"uppercase" as const, letterSpacing:"0.08em" }}>Mathematical Risk Reason</span>
+                <p style={{ fontSize:"13px", color:"var(--text-secondary)", marginTop:"6px", lineHeight:"1.6" }}>{plan.scan_result.reason}</p>
               </div>
-
-              <div style={{ padding: "16px", borderRadius: "10px", background: "rgba(6,182,212,0.06)", border: "1px solid rgba(6,182,212,0.2)" }}>
-                <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--cyan)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                  NIST Recommended Replacement
-                </span>
-                <p style={{ fontSize: "16px", fontWeight: 700, color: "#fff", marginTop: "6px" }}>
-                  {plan.scan_result.recommended_replacement}
-                </p>
+              <div style={{ padding:"16px", borderRadius:"10px", background:"rgba(6,182,212,0.06)", border:"1px solid rgba(6,182,212,0.2)" }}>
+                <span style={{ fontSize:"11px", fontWeight:700, color:"var(--cyan)", textTransform:"uppercase" as const, letterSpacing:"0.08em" }}>NIST Recommended Replacement</span>
+                <p style={{ fontSize:"16px", fontWeight:700, color:"#fff", marginTop:"6px" }}>{plan.scan_result.recommended_replacement}</p>
               </div>
             </div>
           </div>
 
-          {/* 2 Columns: Roadmap Stepper & Code Diff */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "28px", alignItems: "start" }}>
-
-            {/* Left: 5-Phase Roadmap Stepper */}
-            <div className="glass" style={{ padding: "32px" }}>
-              <h2 style={{ fontSize: "18px", fontWeight: 700, marginBottom: "24px", display: "flex", alignItems: "center", gap: "10px" }}>
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"28px", alignItems:"start" }}>
+            <div className="glass" style={{ padding:"32px" }}>
+              <h2 style={{ fontSize:"18px", fontWeight:700, marginBottom:"24px", display:"flex", alignItems:"center", gap:"10px" }}>
                 <Layers size={18} color="var(--cyan)" /> 5-Phase Implementation Protocol
               </h2>
-
-              <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+              <div style={{ display:"flex", flexDirection:"column", gap:"24px" }}>
                 {plan.steps.map((s) => (
-                  <div key={s.step} className="step-line" style={{ paddingLeft: "36px" }}>
-                    <div
-                      style={{
-                        position: "absolute",
-                        left: 0,
-                        top: "2px",
-                        width: "24px",
-                        height: "24px",
-                        borderRadius: "50%",
-                        background: "rgba(6,182,212,0.15)",
-                        border: "2px solid var(--cyan)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <span style={{ fontSize: "11px", fontWeight: 800, color: "var(--cyan)" }}>{s.step}</span>
+                  <div key={s.step} className="step-line" style={{ paddingLeft:"36px" }}>
+                    <div style={{ position:"absolute", left:0, top:"2px", width:"24px", height:"24px", borderRadius:"50%", background:"rgba(6,182,212,0.15)", border:"2px solid var(--cyan)", display:"flex", alignItems:"center", justifyContent:"center" }}>
+                      <span style={{ fontSize:"11px", fontWeight:800, color:"var(--cyan)" }}>{s.step}</span>
                     </div>
-
                     <div>
-                      <h3 style={{ fontSize: "15px", fontWeight: 700, color: "#fff", marginBottom: "4px" }}>
-                        Phase {s.step}: {s.title}
-                      </h3>
-                      <p style={{ fontSize: "13px", color: "var(--text-secondary)", lineHeight: "1.6" }}>
-                        {s.description}
-                      </p>
+                      <h3 style={{ fontSize:"15px", fontWeight:700, color:"#fff", marginBottom:"4px" }}>Phase {s.step}: {s.title}</h3>
+                      <p style={{ fontSize:"13px", color:"var(--text-secondary)", lineHeight:"1.6" }}>{s.description}</p>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Right: Drop-in SDK Concept */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-              
-              <div className="glass" style={{ padding: "28px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <div style={{ display:"flex", flexDirection:"column", gap:"24px" }}>
+              <div className="glass" style={{ padding:"28px" }}>
+                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"16px" }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:"8px" }}>
                     <Code size={18} color="var(--cyan)" />
-                    <h3 style={{ fontSize: "16px", fontWeight: 700 }}>1-Line Drop-in SDK Migration</h3>
+                    <h3 style={{ fontSize:"16px", fontWeight:700 }}>1-Line Drop-in SDK</h3>
                   </div>
-                  <div style={{ display: "flex", gap: "6px" }}>
-                    <button
-                      onClick={() => setCodeLang("python")}
-                      style={{
-                        padding: "4px 10px", borderRadius: "6px", fontSize: "12px", fontWeight: 600,
-                        border: `1px solid ${codeLang === "python" ? "var(--cyan)" : "var(--border)"}`,
-                        background: codeLang === "python" ? "var(--cyan-glow)" : "transparent",
-                        color: codeLang === "python" ? "var(--cyan)" : "var(--text-muted)", cursor: "pointer"
-                      }}
-                    >
-                      Python
-                    </button>
-                    <button
-                      onClick={() => setCodeLang("node")}
-                      style={{
-                        padding: "4px 10px", borderRadius: "6px", fontSize: "12px", fontWeight: 600,
-                        border: `1px solid ${codeLang === "node" ? "var(--cyan)" : "var(--border)"}`,
-                        background: codeLang === "node" ? "var(--cyan-glow)" : "transparent",
-                        color: codeLang === "node" ? "var(--cyan)" : "var(--text-muted)", cursor: "pointer"
-                      }}
-                    >
-                      Node.js
-                    </button>
+                  <div style={{ display:"flex", gap:"6px" }}>
+                    {(["python","node"] as const).map((lang) => (
+                      <button key={lang} onClick={() => setCodeLang(lang)}
+                        style={{ padding:"4px 10px", borderRadius:"6px", fontSize:"12px", fontWeight:600, cursor:"pointer",
+                          border:`1px solid ${codeLang === lang ? "var(--cyan)" : "var(--border)"}`,
+                          background: codeLang === lang ? "var(--cyan-glow)" : "transparent",
+                          color: codeLang === lang ? "var(--cyan)" : "var(--text-muted)" }}>
+                        {lang === "python" ? "Python" : "Node.js"}
+                      </button>
+                    ))}
                   </div>
                 </div>
-
-                <p style={{ fontSize: "12px", color: "var(--text-secondary)", marginBottom: "16px" }}>
-                  Replace legacy RSA key generation with QuantumShield SDK in existing payment microservices:
-                </p>
-
+                <p style={{ fontSize:"12px", color:"var(--text-secondary)", marginBottom:"16px" }}>Replace legacy RSA with QuantumShield SDK in one line:</p>
                 {codeLang === "python" ? (
-                  <div style={{ fontFamily: "monospace", fontSize: "12px", background: "rgba(0,0,0,0.5)", borderRadius: "10px", padding: "16px", border: "1px solid var(--border)", lineHeight: "1.7" }}>
-                    <div style={{ color: "#ef4444", marginBottom: "8px" }}>
-                      {"# BEFORE — Vulnerable Classical RSA"}<br />
-                      {"from cryptography.hazmat.primitives.asymmetric import rsa"}<br />
-                      {"key = rsa.generate_private_key(public_exponent=65537, key_size=2048)"}
-                    </div>
-                    <div style={{ color: "#22c55e" }}>
-                      {"# AFTER — 1-Line QuantumShield Drop-in (Kyber-768)"}<br />
-                      {"from quantumshield import SecureKey"}<br />
-                      {"key = SecureKey.generate() # Uses CRYSTALS-Kyber-768 under the hood"}
-                    </div>
+                  <div style={{ fontFamily:"monospace", fontSize:"12px", background:"rgba(0,0,0,0.5)", borderRadius:"10px", padding:"16px", border:"1px solid var(--border)", lineHeight:"1.7" }}>
+                    <div style={{ color:"#ef4444", marginBottom:"8px" }}>{"# BEFORE — Vulnerable Classical RSA"}<br/>{"from cryptography.hazmat.primitives.asymmetric import rsa"}<br/>{"key = rsa.generate_private_key(public_exponent=65537, key_size=2048)"}</div>
+                    <div style={{ color:"#22c55e" }}>{"# AFTER — 1-Line QuantumShield Drop-in (Kyber-768)"}<br/>{"from quantumshield import SecureKey"}<br/>{"key = SecureKey.generate()  # Uses CRYSTALS-Kyber-768 (FIPS 203)"}</div>
                   </div>
                 ) : (
-                  <div style={{ fontFamily: "monospace", fontSize: "12px", background: "rgba(0,0,0,0.5)", borderRadius: "10px", padding: "16px", border: "1px solid var(--border)", lineHeight: "1.7" }}>
-                    <div style={{ color: "#ef4444", marginBottom: "8px" }}>
-                      {"// BEFORE — Vulnerable Classical RSA"}<br />
-                      {"const crypto = require('crypto');"}<br />
-                      {"const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });"}
-                    </div>
-                    <div style={{ color: "#22c55e" }}>
-                      {"// AFTER — 1-Line QuantumShield Drop-in (Kyber-768)"}<br />
-                      {"const { publicKey, secretKey } = QuantumShield.generateKeypair();"}
-                    </div>
+                  <div style={{ fontFamily:"monospace", fontSize:"12px", background:"rgba(0,0,0,0.5)", borderRadius:"10px", padding:"16px", border:"1px solid var(--border)", lineHeight:"1.7" }}>
+                    <div style={{ color:"#ef4444", marginBottom:"8px" }}>{"// BEFORE — Vulnerable Classical RSA"}<br/>{"const crypto = require('crypto');"}<br/>{"const { publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });"}</div>
+                    <div style={{ color:"#22c55e" }}>{"// AFTER — 1-Line QuantumShield Drop-in (Kyber-768)"}<br/>{"const { publicKey, secretKey } = QuantumShield.generateKeypair();"}</div>
                   </div>
                 )}
-
-                <div style={{ marginTop: "16px", padding: "10px 14px", borderRadius: "8px", background: "rgba(6,182,212,0.06)", border: "1px solid rgba(6,182,212,0.15)", fontSize: "12px", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: "8px" }}>
-                  <Terminal size={14} color="var(--cyan)" />
-                  Minimal code churn — maintains backwards-compatible interfaces while upgrading backend cryptographic primitives to FIPS 203.
+                <div style={{ marginTop:"16px", padding:"10px 14px", borderRadius:"8px", background:"rgba(6,182,212,0.06)", border:"1px solid rgba(6,182,212,0.15)", fontSize:"12px", color:"var(--text-muted)", display:"flex", alignItems:"center", gap:"8px" }}>
+                  <Terminal size={14} color="var(--cyan)" /> Backwards-compatible interface — zero codebase disruption.
                 </div>
               </div>
 
-              {/* Export CTA Card */}
-              <div className="glass" style={{ padding: "24px", textAlign: "center" }}>
-                <FileText size={32} color="var(--cyan)" style={{ margin: "0 auto 12px", opacity: 0.8 }} />
-                <h3 style={{ fontSize: "16px", fontWeight: 700, marginBottom: "6px" }}>Export Documentation</h3>
-                <p style={{ fontSize: "12px", color: "var(--text-secondary)", marginBottom: "16px" }}>
-                  Download formal compliance PDF report containing vulnerability assessment, replacement rationale, and implementation timeline.
-                </p>
-                <button onClick={handleDownloadPDF} disabled={downloading || loading} className="btn-primary" style={{ width: "100%", justifyContent: "center" }}>
-                  {downloading ? (
-                    <><Loader2 size={16} style={{ animation: "spin 0.7s linear infinite" }} /> Generating PDF...</>
-                  ) : (
-                    <><Download size={16} /> Download PDF Audit Report</>
-                  )}
+              <div className="glass" style={{ padding:"24px", textAlign:"center" }}>
+                <FileText size={32} color="var(--cyan)" style={{ margin:"0 auto 12px", opacity:0.8 }} />
+                <h3 style={{ fontSize:"16px", fontWeight:700, marginBottom:"6px" }}>Export Compliance Report</h3>
+                <p style={{ fontSize:"12px", color:"var(--text-secondary)", marginBottom:"16px" }}>Full PDF: vulnerability assessment, replacement rationale, and implementation timeline.</p>
+                <button onClick={handleDownloadPDF} disabled={downloading || loading} suppressHydrationWarning className="btn-primary" style={{ width:"100%", justifyContent:"center" }}>
+                  {downloading ? <><Loader2 size={16} style={{ animation:"spin 0.7s linear infinite" }} /> Generating PDF...</> : <><Download size={16} /> Download PDF Audit Report</>}
                 </button>
               </div>
-
             </div>
-
           </div>
-
         </div>
+      )}
+    </div>
+  );
+}
+
+/* ─── Main Page ──────────────────────────────────────────────────────────── */
+function MigrationHubContent() {
+  const [activeTab, setActiveTab] = useState<Tab>("vault");
+
+  const tabs = [
+    { id:"vault" as Tab,  label:"Harvest Vault",   icon:<Database size={16} />, description:"Intercepted transactions" },
+    { id:"proxy" as Tab,  label:"Proxy Control",   icon:<Power size={16} />,    description:"RSA ↔ Kyber-768 toggle" },
+    { id:"audit" as Tab,  label:"Algorithm Audit", icon:<Shield size={16} />,   description:"Crypto scan & migration" },
+  ];
+
+  return (
+    <div style={{ maxWidth:"1280px", margin:"0 auto", padding:"48px 24px 60px" }}>
+      <div style={{ marginBottom:"36px" }}>
+        <div className="badge badge-cyan" style={{ marginBottom:"16px" }}>
+          <span style={{display:"inline-flex",alignItems:"center",gap:"6px"}}><Zap size={12} /><span>QuantumShield Migration &amp; Control Hub</span></span>
+        </div>
+        <h1 style={{ fontSize:"clamp(28px, 4vw, 44px)", marginBottom:"12px" }}>Migration Control Center</h1>
+        <p style={{ color:"var(--text-secondary)", fontSize:"16px", maxWidth:"680px", lineHeight:"1.6" }}>
+          Monitor intercepted transactions, toggle live PQC protection, and audit legacy cryptographic algorithms.
+        </p>
+      </div>
+
+      {/* Tab bar */}
+      <div style={{ display:"flex", gap:"8px", marginBottom:"32px", flexWrap:"wrap" }}>
+        {tabs.map((tab) => (
+          <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+            style={{ display:"flex", alignItems:"center", gap:"10px", padding:"12px 20px", borderRadius:"12px", cursor:"pointer",
+              fontWeight: activeTab === tab.id ? 700 : 500, fontSize:"14px", transition:"all 0.2s",
+              border:`1px solid ${activeTab === tab.id ? "var(--cyan)" : "var(--border)"}`,
+              background: activeTab === tab.id ? "var(--cyan-glow)" : "rgba(255,255,255,0.02)",
+              color: activeTab === tab.id ? "var(--cyan)" : "var(--text-secondary)" }}>
+            {tab.icon}
+            <span>{tab.label}</span>
+            <span style={{ fontSize:"11px", opacity:0.7, color: activeTab === tab.id ? "var(--cyan)" : "var(--text-muted)" }}>{tab.description}</span>
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "vault" && <HarvestVaultTab />}
+      {activeTab === "proxy" && <ProxyControlTab />}
+      {activeTab === "audit" && (
+        <Suspense fallback={<div style={{ color:"#fff", padding:"48px" }}>Loading audit...</div>}>
+          <AlgorithmAuditTab />
+        </Suspense>
       )}
     </div>
   );
@@ -422,9 +522,9 @@ function MigrationHubContent() {
 
 export default function MigrationHubPage() {
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
+    <div style={{ minHeight:"100vh", background:"var(--bg-base)" }}>
       <Navbar />
-      <Suspense fallback={<div style={{ color: "#fff", padding: "48px", textAlign: "center" }}>Loading Migration Hub...</div>}>
+      <Suspense fallback={<div style={{ color:"#fff", padding:"48px", textAlign:"center" }}>Loading Migration Hub...</div>}>
         <MigrationHubContent />
       </Suspense>
     </div>
