@@ -1,6 +1,6 @@
 {
   "name": "quantumshield-proxy",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-code-change Post-Quantum Security Reverse Proxy (NIST FIPS 203 ML-KEM-768)",
   "main": "bin/cli.js",
   "bin": {
