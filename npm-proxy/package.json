@@ -1,0 +1,31 @@
+{
+  "name": "quantumshield-proxy",
+  "version": "1.0.0",
+  "description": "Zero-code-change Post-Quantum Security Reverse Proxy (NIST FIPS 203 ML-KEM-768)",
+  "main": "bin/cli.js",
+  "bin": {
+    "quantumshield-proxy": "bin/cli.js"
+  },
+  "scripts": {
+    "start": "node bin/cli.js"
+  },
+  "keywords": [
+    "pqc",
+    "post-quantum",
+    "kyber",
+    "ml-kem",
+    "reverse-proxy",
+    "security",
+    "cryptography",
+    "nist-fips-203"
+  ],
+  "author": "Hemanth <dev@quantumshield.io>",
+  "license": "MIT",
+  "dependencies": {
+    "@noble/post-quantum": "^0.2.0",
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "http-proxy-middleware": "^3.0.0",
+    "readline-sync": "^1.4.10"
+  }
+}
