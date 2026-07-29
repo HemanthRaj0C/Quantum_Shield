@@ -21,9 +21,9 @@ interface ScanResult {
 interface MigrationStep { step: number; title: string; description: string; status: string; }
 interface MigrationResponse { current_algorithm: string; scan_result: ScanResult; steps: MigrationStep[]; generated_at: string; }
 interface VaultRecord {
-  id: string; timestamp: string; merchant: string; amount: number; method: string;
-  payment_summary: string; mode: string; status: "PROTECTED" | "EXPOSED"; tx_hash: string;
-  raw_payload?: { rsa_encrypted_key?: string; xor_encrypted_payload?: string; rsa_config?: { N?: number; p?: number; q?: number; e?: number; }; };
+  id: string; timestamp: string; merchant?: string; amount?: number; method?: string;
+  payment_summary?: string; mode: string; status: "PROTECTED" | "EXPOSED"; tx_hash: string;
+  raw_payload?: { method?: string; amount?: number; rsa_encrypted_key?: string; xor_encrypted_payload?: string; rsa_config?: { N?: number; p?: number; q?: number; e?: number; }; };
 }
 interface ProxyStatus { service: string; port: number; mode: string; pqc_active: boolean; harvested_count: number; active_since: string; }
 
@@ -108,7 +108,7 @@ function HarvestVaultTab() {
                         </span>
                       </div>
                       <p style={{ fontSize:"12px", color:"var(--text-muted)" }}>
-                        {tx.timestamp} · {tx.merchant} · {tx.method.toUpperCase()} · ₹{tx.amount}
+                        {tx.timestamp} · {tx.merchant || "ShopEasy Store"} · {(tx.method || tx.raw_payload?.method || "card").toString().toUpperCase()} · ₹{tx.amount ?? tx.raw_payload?.amount ?? 2999}
                       </p>
                     </div>
                   </div>
