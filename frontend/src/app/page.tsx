@@ -1,5 +1,8 @@
+"use client"
+
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import CursorGrid from "@/components/react-bits/CursorGrid";
 import {
   Shield,
   Zap,
@@ -121,13 +124,30 @@ const timeline = [
 
 export default function Home() {
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
-      <div className="scan-line" />
+    <div style={{ minHeight: "100vh", background: "var(--bg-base)", position: "relative" }}>
+      {/* Full Screen Interactive Cursor Grid Background */}
+      <div style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none" }}>
+        <CursorGrid
+          cellSize={65}
+          color="#06b5d43f"
+          radius={140}
+          falloff="smooth"
+          holdTime={200}
+          fadeDuration={350}
+          lineWidth={1}
+          maxOpacity={0.85}
+          fillOpacity={0.06}
+          gridOpacity={0.12}
+          cellRadius={0}
+          clickPulse
+          pulseSpeed={1200}
+        />
+      </div>
+
       <Navbar />
 
       {/* ── HERO ────────────────────────────────────────────────────────── */}
       <section
-        className="grid-bg"
         style={{
           position: "relative",
           padding: "96px 24px 80px",
@@ -135,6 +155,7 @@ export default function Home() {
           overflow: "hidden",
         }}
       >
+
         <div
           style={{
             position: "absolute",
@@ -146,10 +167,11 @@ export default function Home() {
             background:
               "radial-gradient(ellipse, rgba(6,182,212,0.12) 0%, transparent 70%)",
             pointerEvents: "none",
+            zIndex: 0,
           }}
         />
 
-        <div style={{ maxWidth: "860px", margin: "0 auto", position: "relative" }}>
+        <div style={{ maxWidth: "860px", margin: "0 auto", position: "relative", zIndex: 1 }}>
           <div className="fade-up" style={{ marginBottom: "24px" }}>
             <span className="badge badge-cyan">
               <span className="status-indicator cyan" style={{ width: "6px", height: "6px" }} />
@@ -624,21 +646,6 @@ export default function Home() {
         }}
       >
         <div style={{ maxWidth: "600px", margin: "0 auto" }}>
-          <div
-            style={{
-              width: "56px",
-              height: "56px",
-              borderRadius: "16px",
-              background: "linear-gradient(135deg, #06b6d4, #0891b2)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              margin: "0 auto 24px",
-              boxShadow: "0 0 32px rgba(6,182,212,0.35)",
-            }}
-          >
-            <Shield size={28} color="#020817" />
-          </div>
           <h2 style={{ fontSize: "28px", marginBottom: "12px" }}>
             Execute Interactive Demonstration
           </h2>

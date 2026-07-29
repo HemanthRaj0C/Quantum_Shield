@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Shield } from "lucide-react";
 
 const navItems = [
   { href: "/",          label: "Home" },
@@ -47,20 +46,6 @@ export default function Navbar() {
             textDecoration: "none",
           }}
         >
-          <div
-            style={{
-              width: "36px",
-              height: "36px",
-              borderRadius: "10px",
-              background: "linear-gradient(135deg, #06b6d4, #0891b2)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              boxShadow: "0 0 16px rgba(6,182,212,0.4)",
-            }}
-          >
-            <Shield size={20} color="#020817" strokeWidth={2.5} />
-          </div>
           <span
             style={{
               fontWeight: 700,
