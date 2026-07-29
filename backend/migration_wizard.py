@@ -110,10 +110,10 @@ class MigrationWizard:
         doc = SimpleDocTemplate(
             buffer,
             pagesize=A4,
-            topMargin=20 * mm,
-            bottomMargin=20 * mm,
-            leftMargin=20 * mm,
-            rightMargin=20 * mm,
+            topMargin=12 * mm,
+            bottomMargin=12 * mm,
+            leftMargin=15 * mm,
+            rightMargin=15 * mm,
         )
         styles = getSampleStyleSheet()
         story = []
@@ -122,16 +122,17 @@ class MigrationWizard:
         title_style = ParagraphStyle(
             "CustomTitle",
             parent=styles["Title"],
-            fontSize=20,
+            fontSize=18,
+            leading=22,
             textColor=colors.HexColor("#0f172a"),
-            spaceAfter=4,
+            spaceAfter=2,
         )
         subtitle_style = ParagraphStyle(
             "CustomSubtitle",
             parent=styles["Normal"],
-            fontSize=10,
+            fontSize=9,
             textColor=colors.HexColor("#64748b"),
-            spaceAfter=16,
+            spaceAfter=8,
         )
 
         story.append(Paragraph("QuantumShield Migration Report", title_style))
@@ -141,61 +142,80 @@ class MigrationWizard:
             subtitle_style,
         ))
         story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#06b6d4")))
-        story.append(Spacer(1, 12))
+        story.append(Spacer(1, 8))
 
         # ── Vulnerability Assessment ─────────────────────────────────────────
-        story.append(Paragraph("Vulnerability Assessment", styles["Heading2"]))
+        heading_style = ParagraphStyle(
+            "SectionHeading",
+            parent=styles["Heading2"],
+            fontSize=13,
+            leading=16,
+            textColor=colors.HexColor("#0f172a"),
+            spaceAfter=6,
+        )
+        story.append(Paragraph("Vulnerability Assessment", heading_style))
         scan = plan["scan_result"]
-        risk_color = {"HIGH": colors.HexColor("#ef4444"), "MEDIUM": colors.HexColor("#f97316"), "LOW": colors.HexColor("#22c55e")}.get(scan["risk_level"], colors.grey)
+        risk_color_hex = "#ef4444" if scan["risk_level"] == "HIGH" else ("#f97316" if scan["risk_level"] == "MEDIUM" else "#22c55e")
+
+        cell_header_style = ParagraphStyle("CellHeader", fontName="Helvetica-Bold", fontSize=8.5, textColor=colors.white)
+        cell_label_style = ParagraphStyle("CellLabel", fontName="Helvetica-Bold", fontSize=8.5, textColor=colors.HexColor("#334155"))
+        cell_value_style = ParagraphStyle("CellValue", fontName="Helvetica", fontSize=8.5, textColor=colors.HexColor("#0f172a"), leading=11.5)
+        cell_risk_style  = ParagraphStyle("CellRisk", fontName="Helvetica-Bold", fontSize=8.5, textColor=colors.HexColor(risk_color_hex))
 
         assessment_data = [
-            ["Field", "Value"],
-            ["Current Algorithm", plan["current_algorithm"]],
-            ["Risk Level", scan["risk_level"]],
-            ["Reason", scan["reason"]],
-            ["Recommended Replacement", scan["recommended_replacement"]],
-            ["Action Required", "Yes — Immediate migration advised" if scan["action_required"] else "No — Algorithm is quantum-safe"],
+            [Paragraph("Field", cell_header_style), Paragraph("Value", cell_header_style)],
+            [Paragraph("Current Algorithm", cell_label_style), Paragraph(str(plan["current_algorithm"]), cell_value_style)],
+            [Paragraph("Risk Level", cell_label_style), Paragraph(str(scan["risk_level"]), cell_risk_style)],
+            [Paragraph("Reason", cell_label_style), Paragraph(str(scan["reason"]), cell_value_style)],
+            [Paragraph("Recommended Replacement", cell_label_style), Paragraph(str(scan["recommended_replacement"]), cell_value_style)],
+            [Paragraph("Action Required", cell_label_style), Paragraph("Yes — Immediate migration advised" if scan["action_required"] else "No — Algorithm is quantum-safe", cell_value_style)],
         ]
-        t = Table(assessment_data, colWidths=[50 * mm, 120 * mm])
+        t = Table(assessment_data, colWidths=[45 * mm, 135 * mm])
         t.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f172a")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("FONTSIZE", (0, 0), (-1, 0), 10),
-            ("BACKGROUND", (0, 2), (-1, 2), risk_color),
-            ("TEXTCOLOR", (0, 2), (-1, 2), colors.white),
-            ("FONTNAME", (0, 2), (-1, 2), "Helvetica-Bold"),
             ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
-            ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#e2e8f0")),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("FONTSIZE", (0, 1), (-1, -1), 9),
-            ("TOPPADDING", (0, 0), (-1, -1), 6),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ("LEFTPADDING", (0, 0), (-1, -1), 6),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
         ]))
         story.append(t)
-        story.append(Spacer(1, 16))
+        story.append(Spacer(1, 10))
 
         # ── Migration Steps ──────────────────────────────────────────────────
-        story.append(Paragraph("Migration Steps", styles["Heading2"]))
+        story.append(Paragraph("Migration Steps", heading_style))
         for step in plan["steps"]:
             step_style = ParagraphStyle(
                 f"Step{step['step']}",
-                parent=styles["Heading3"],
+                fontName="Helvetica-Bold",
                 textColor=colors.HexColor("#06b6d4"),
-                fontSize=11,
+                fontSize=9.5,
+                leading=12,
+                spaceAfter=2,
+            )
+            step_desc_style = ParagraphStyle(
+                f"StepDesc{step['step']}",
+                parent=styles["Normal"],
+                fontSize=8.5,
+                leading=11.5,
+                textColor=colors.HexColor("#334155"),
             )
             story.append(Paragraph(f"Step {step['step']}: {step['title']}", step_style))
-            story.append(Paragraph(step["description"], styles["Normal"]))
-            story.append(Spacer(1, 8))
+            story.append(Paragraph(step["description"], step_desc_style))
+            story.append(Spacer(1, 4))
 
+        story.append(Spacer(1, 4))
         story.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#e2e8f0")))
-        story.append(Spacer(1, 8))
+        story.append(Spacer(1, 4))
 
         # ── Footer note ──────────────────────────────────────────────────────
         footer_style = ParagraphStyle(
             "Footer",
             parent=styles["Normal"],
-            fontSize=8,
+            fontSize=7.5,
+            leading=10,
             textColor=colors.HexColor("#94a3b8"),
         )
         story.append(Paragraph(
