@@ -1,62 +1,95 @@
-# QuantumShield — Backend
+# ⚡ QuantumShield PyPI Reverse Proxy (`quantumshield-proxy`)
 
-Python Flask backend for the QuantumShield post-quantum cryptography demo.
+> **Zero-Code-Change Post-Quantum Cryptography (PQC) Security Gateway**  
+> Implementing **NIST FIPS 203 (ML-KEM-768 / CRYSTALS-Kyber)** key encapsulation mechanism via Open Quantum Safe (`liboqs`).
 
-## Structure
+[![PyPI version](https://img.shields.io/pypi/v/quantumshield-proxy.svg)](https://pypi.org/project/quantumshield-proxy/)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-```
-backend/
-├── app.py                    # Flask entry point — all routes
-├── classical_encryptor.py    # RSA-2048 encrypt/decrypt + timing
-├── pqc_encryptor.py          # CRYSTALS-Kyber-768 via liboqs + timing
-├── quantum_simulator.py      # Shor's Algorithm simulation
-├── benchmark_engine.py       # 1000 transaction benchmarking
-├── vulnerability_scanner.py  # Algorithm risk classification
-├── migration_wizard.py       # 5-step migration plan + PDF export
-├── transaction_factory.py    # Synthetic dataset loader
-├── data/
-│   └── mock_transactions.json  # 1000 synthetic UPI transactions
-├── requirements.txt
-├── .env.example
-└── .gitignore
-```
+---
 
-## Setup
+## 🌟 Overview
+
+`quantumshield-proxy` is a high-performance Python reverse proxy that upgrades legacy HTTP web applications and payment APIs to **NIST FIPS 203 (ML-KEM-768)** post-quantum cryptography **without requiring a single line of backend code modification**.
+
+It acts as an inline quantum-safe gateway between client traffic and your target web application.
+
+---
+
+## ⚡ Installation
+
+Install via `pip`:
 
 ```bash
-pip install -r requirements.txt
+pip install quantumshield-proxy
 ```
 
-## Run
+---
+
+## 🚀 Usage Guide
+
+### 1. Interactive Setup Wizard (Default)
+
+Launch the wizard without flags for step-by-step terminal prompts:
 
 ```bash
-python app.py
-# Flask running on http://localhost:5000
+quantumshield-proxy
 ```
 
-## API Endpoints
+Prompt walkthrough:
+```text
+🌐 QuantumShield PQC Reverse Proxy — Setup Wizard
+─────────────────────────────────────────────────
+Enter target upstream app URL [default: http://localhost:3001]: 
+Enter proxy listening port [default: 8443]: 
+Select initial protection mode ([1] RSA_ONLY / [2] KYBER_PQC) [default: 2]: 
+```
 
-| Method | Endpoint              | Description                        |
-|--------|-----------------------|------------------------------------|
-| GET    | /api/health           | Health check                       |
-| POST   | /api/encrypt/rsa      | Encrypt with RSA-2048              |
-| POST   | /api/encrypt/kyber    | Encapsulate with Kyber-768         |
-| POST   | /api/gateway/pay      | Full payment gateway simulation    |
-| GET    | /api/attack/rsa       | Shor's attack on RSA               |
-| GET    | /api/attack/kyber     | Shor's attack on Kyber             |
-| GET    | /api/benchmark?n=100  | Run N transaction benchmark        |
-| POST   | /api/scan             | Vulnerability scan an algorithm    |
-| POST   | /api/migrate          | Generate 5-step migration plan     |
-| POST   | /api/report           | Download PDF migration report      |
+### 2. Command Line Execution (Flags)
 
-## Test individually
+Run directly with explicit port, target upstream, and protection mode:
 
 ```bash
-python transaction_factory.py   # M1
-python classical_encryptor.py   # M3
-python pqc_encryptor.py         # M4
-python quantum_simulator.py     # M5
-python vulnerability_scanner.py # M8a
-python migration_wizard.py      # M8b
-python benchmark_engine.py      # M9
+quantumshield-proxy --upstream http://localhost:3001 --port 8443 --mode KYBER_PQC
 ```
+
+---
+
+## ⚙️ CLI Options
+
+| Flag | Short | Default | Description |
+|---|---|---|---|
+| `--port` | `-p` | `8443` | Listening port for the QuantumShield Reverse Proxy |
+| `--upstream` | `-u` | `http://localhost:3001` | Upstream target application URL to forward traffic to |
+| `--mode` | `-m` | `KYBER_PQC` | Protection mode (`KYBER_PQC` or `RSA_ONLY`) |
+| `--help` | `-h` | - | Display help menu and CLI parameters |
+
+---
+
+## 📡 REST API Endpoints
+
+The proxy exposes a built-in control plane API on its listening port (`8443` by default):
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/proxy/status` | Current proxy state, active algorithm, and uptime |
+| `POST` | `/api/proxy/activate` | Dynamically toggle protection mode (`KYBER_PQC` ↔ `RSA_ONLY`) |
+| `GET` | `/api/proxy/pubkey` | Fetch ML-KEM-768 Public Key (1184-byte hex) |
+| `POST` | `/api/proxy/pay/kyber` | Decapsulate ML-KEM-768 ciphertext, decrypt payload & forward to upstream |
+| `POST` | `/proxy/pay` | Legacy RSA payment endpoint (intercepted & logged in vault) |
+| `GET` | `/api/proxy/vault` | Intercepted transaction vault records |
+| `POST` | `/api/proxy/vault/clear` | Reset harvest vault |
+
+---
+
+## 🔒 Cryptographic Specifications
+
+- **Standard**: NIST FIPS 203 (ML-KEM-768)
+- **Library**: Open Quantum Safe (`liboqs` C-bindings)
+- **Security Level**: Category 3 (Equivalent to AES-192 against Quantum Attackers)
+- **Public Key Size**: 1,184 Bytes
+- **Ciphertext Size**: 1,088 Bytes
+- **Secret Key Size**: 2,400 Bytes
+
+---
