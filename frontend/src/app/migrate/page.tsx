@@ -329,11 +329,6 @@ function AlgorithmAuditTab() {
             <h2 style={{ fontSize:"18px", fontWeight:700, marginBottom:"4px" }}>Select Algorithm to Audit</h2>
             <p style={{ fontSize:"12px", color:"var(--text-muted)" }}>Choose a preset standard or enter a custom algorithm</p>
           </div>
-          {plan && (
-            <button onClick={handleDownloadPDF} disabled={downloading || loading} suppressHydrationWarning className="btn-primary">
-              {downloading ? <><Loader2 size={16} style={{ animation:"spin 0.7s linear infinite" }} /> Generating PDF...</> : <><Download size={16} /> Export Compliance PDF</>}
-            </button>
-          )}
         </div>
         <div style={{ display:"flex", flexWrap:"wrap", gap:"8px", marginBottom:"20px" }}>
           {ALGORITHMS.map((algo) => {
@@ -399,70 +394,77 @@ function AlgorithmAuditTab() {
             </div>
           </div>
 
-          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"28px", alignItems:"start" }}>
-            <div className="glass" style={{ padding:"32px" }}>
-              <h2 style={{ fontSize:"18px", fontWeight:700, marginBottom:"24px", display:"flex", alignItems:"center", gap:"10px" }}>
-                <Layers size={18} color="var(--cyan)" /> 5-Phase Implementation Protocol
-              </h2>
-              <div style={{ display:"flex", flexDirection:"column", gap:"24px" }}>
-                {plan.steps.map((s) => (
-                  <div key={s.step} className="step-line" style={{ paddingLeft:"36px" }}>
-                    <div style={{ position:"absolute", left:0, top:"2px", width:"24px", height:"24px", borderRadius:"50%", background:"rgba(6,182,212,0.15)", border:"2px solid var(--cyan)", display:"flex", alignItems:"center", justifyContent:"center" }}>
-                      <span style={{ fontSize:"11px", fontWeight:800, color:"var(--cyan)" }}>{s.step}</span>
-                    </div>
-                    <div>
-                      <h3 style={{ fontSize:"15px", fontWeight:700, color:"#fff", marginBottom:"4px" }}>Phase {s.step}: {s.title}</h3>
-                      <p style={{ fontSize:"13px", color:"var(--text-secondary)", lineHeight:"1.6" }}>{s.description}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ display:"flex", flexDirection:"column", gap:"24px" }}>
-              <div className="glass" style={{ padding:"28px" }}>
-                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"16px" }}>
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"28px", alignItems:"stretch" }}>
+            <div className="glass" style={{ padding:"28px", display:"flex", flexDirection:"column", justifyContent:"space-between" }}>
+              <div>
+                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"16px", flexWrap:"wrap", gap:"10px" }}>
                   <div style={{ display:"flex", alignItems:"center", gap:"8px" }}>
                     <Code size={18} color="var(--cyan)" />
-                    <h3 style={{ fontSize:"16px", fontWeight:700 }}>1-Line Drop-in SDK</h3>
+                    <h3 style={{ fontSize:"16px", fontWeight:700 }}>Deploy &amp; Integration Tooling</h3>
                   </div>
                   <div style={{ display:"flex", gap:"6px" }}>
-                    {(["python","node"] as const).map((lang) => (
-                      <button key={lang} onClick={() => setCodeLang(lang)}
+                    {(["pip", "npx", "cloud"] as const).map((lang) => (
+                      <button key={lang} onClick={() => setCodeLang(lang as any)}
                         style={{ padding:"4px 10px", borderRadius:"6px", fontSize:"12px", fontWeight:600, cursor:"pointer",
-                          border:`1px solid ${codeLang === lang ? "var(--cyan)" : "var(--border)"}`,
-                          background: codeLang === lang ? "var(--cyan-glow)" : "transparent",
-                          color: codeLang === lang ? "var(--cyan)" : "var(--text-muted)" }}>
-                        {lang === "python" ? "Python" : "Node.js"}
+                          border:`1px solid ${codeLang === (lang as any) ? "var(--cyan)" : "var(--border)"}`,
+                          background: codeLang === (lang as any) ? "var(--cyan-glow)" : "transparent",
+                          color: codeLang === (lang as any) ? "var(--cyan)" : "var(--text-muted)" }}>
+                        {lang === "pip" ? "pip (PyPI)" : lang === "npx" ? "npx (npm)" : "Cloud Edge"}
                       </button>
                     ))}
                   </div>
                 </div>
-                <p style={{ fontSize:"12px", color:"var(--text-secondary)", marginBottom:"16px" }}>Replace legacy RSA with QuantumShield SDK in one line:</p>
-                {codeLang === "python" ? (
-                  <div style={{ fontFamily:"monospace", fontSize:"12px", background:"rgba(0,0,0,0.5)", borderRadius:"10px", padding:"16px", border:"1px solid var(--border)", lineHeight:"1.7" }}>
-                    <div style={{ color:"#ef4444", marginBottom:"8px" }}>{"# BEFORE — Vulnerable Classical RSA"}<br/>{"from cryptography.hazmat.primitives.asymmetric import rsa"}<br/>{"key = rsa.generate_private_key(public_exponent=65537, key_size=2048)"}</div>
-                    <div style={{ color:"#22c55e" }}>{"# AFTER — 1-Line QuantumShield Drop-in (Kyber-768)"}<br/>{"from quantumshield import SecureKey"}<br/>{"key = SecureKey.generate()  # Uses CRYSTALS-Kyber-768 (FIPS 203)"}</div>
+
+                {codeLang === ("pip" as any) || codeLang === "python" ? (
+                  <div>
+                    <p style={{ fontSize:"12px", color:"var(--text-secondary)", marginBottom:"10px" }}>Run zero-code-change Post-Quantum proxy via Python PyPI package:</p>
+                    <div style={{ fontFamily:"monospace", fontSize:"11.5px", background:"rgba(0,0,0,0.5)", borderRadius:"10px", padding:"14px 16px", border:"1px solid var(--border)", lineHeight:"1.8", overflowX:"auto" }}>
+                      <div style={{ color:"var(--cyan)", marginBottom:"4px" }}># Install QuantumShield Reverse Proxy CLI</div>
+                      <div style={{ color:"#f8fafc", marginBottom:"10px" }}>pip install quantumshield-proxy</div>
+                      <div style={{ color:"#22c55e", marginBottom:"4px" }}># Run proxy in front of your web app (ML-KEM-768 PQC Mode)</div>
+                      <div style={{ color:"#f8fafc" }}>quantumshield-proxy \</div>
+                      <div style={{ color:"#f8fafc", paddingLeft:"12px" }}>--upstream http://localhost:3001 \</div>
+                      <div style={{ color:"#f8fafc", paddingLeft:"12px" }}>--port 8443 --mode KYBER_PQC</div>
+                    </div>
+                  </div>
+                ) : codeLang === ("npx" as any) || codeLang === "node" ? (
+                  <div>
+                    <p style={{ fontSize:"12px", color:"var(--text-secondary)", marginBottom:"10px" }}>Execute instantly via Node.js npm runner (pure JS ML-KEM-768):</p>
+                    <div style={{ fontFamily:"monospace", fontSize:"11.5px", background:"rgba(0,0,0,0.5)", borderRadius:"10px", padding:"14px 16px", border:"1px solid var(--border)", lineHeight:"1.8", overflowX:"auto" }}>
+                      <div style={{ color:"var(--cyan)", marginBottom:"4px" }}>// Execute without installing (npx CLI tool)</div>
+                      <div style={{ color:"#f8fafc", marginBottom:"10px" }}>npx quantumshield-proxy</div>
+                      <div style={{ color:"#22c55e", marginBottom:"4px" }}>// Run with custom port and target app flags</div>
+                      <div style={{ color:"#f8fafc" }}>npx quantumshield-proxy \</div>
+                      <div style={{ color:"#f8fafc", paddingLeft:"12px" }}>--upstream http://localhost:3001 --port 8443</div>
+                    </div>
                   </div>
                 ) : (
-                  <div style={{ fontFamily:"monospace", fontSize:"12px", background:"rgba(0,0,0,0.5)", borderRadius:"10px", padding:"16px", border:"1px solid var(--border)", lineHeight:"1.7" }}>
-                    <div style={{ color:"#ef4444", marginBottom:"8px" }}>{"// BEFORE — Vulnerable Classical RSA"}<br/>{"const crypto = require('crypto');"}<br/>{"const { publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });"}</div>
-                    <div style={{ color:"#22c55e" }}>{"// AFTER — 1-Line QuantumShield Drop-in (Kyber-768)"}<br/>{"const { publicKey, secretKey } = QuantumShield.generateKeypair();"}</div>
+                  <div>
+                    <div style={{ display:"flex", alignItems:"center", gap:"8px", marginBottom:"8px" }}>
+                      <p style={{ fontSize:"12px", color:"var(--text-secondary)", margin:0 }}>Cloudflare-Style Managed PQC Edge SaaS Gateway:</p>
+                      <span style={{ fontSize:"10px", padding:"2px 8px", borderRadius:"4px", background:"rgba(234,179,8,0.15)", color:"#eab308", border:"1px solid rgba(234,179,8,0.3)", fontWeight:800 }}>
+                        SOON (v2.0)
+                      </span>
+                    </div>
+                    <div style={{ fontFamily:"monospace", fontSize:"11.5px", background:"rgba(0,0,0,0.5)", borderRadius:"10px", padding:"14px 16px", border:"1px solid rgba(234,179,8,0.3)", lineHeight:"1.8", overflowX:"auto" }}>
+                      <div style={{ color:"#eab308", marginBottom:"4px" }}>// Point your domain DNS CNAME to QuantumShield Cloud Edge</div>
+                      <div style={{ color:"#f8fafc", marginBottom:"8px" }}>checkout.myshop.com CNAME proxy.quantumshield.io</div>
+                      <div style={{ color:"var(--text-muted)", fontSize:"11px" }}>🔒 Zero infrastructure to run — Managed ML-KEM-768 edge routing, automatic SSL &amp; DDoS protection.</div>
+                    </div>
                   </div>
                 )}
-                <div style={{ marginTop:"16px", padding:"10px 14px", borderRadius:"8px", background:"rgba(6,182,212,0.06)", border:"1px solid rgba(6,182,212,0.15)", fontSize:"12px", color:"var(--text-muted)", display:"flex", alignItems:"center", gap:"8px" }}>
-                  <Terminal size={14} color="var(--cyan)" /> Backwards-compatible interface — zero codebase disruption.
-                </div>
               </div>
+            </div>
 
-              <div className="glass" style={{ padding:"24px", textAlign:"center" }}>
-                <FileText size={32} color="var(--cyan)" style={{ margin:"0 auto 12px", opacity:0.8 }} />
-                <h3 style={{ fontSize:"16px", fontWeight:700, marginBottom:"6px" }}>Export Compliance Report</h3>
-                <p style={{ fontSize:"12px", color:"var(--text-secondary)", marginBottom:"16px" }}>Full PDF: vulnerability assessment, replacement rationale, and implementation timeline.</p>
-                <button onClick={handleDownloadPDF} disabled={downloading || loading} suppressHydrationWarning className="btn-primary" style={{ width:"100%", justifyContent:"center" }}>
-                  {downloading ? <><Loader2 size={16} style={{ animation:"spin 0.7s linear infinite" }} /> Generating PDF...</> : <><Download size={16} /> Download PDF Audit Report</>}
-                </button>
-              </div>
+            <div className="glass" style={{ padding:"28px", display:"flex", flexDirection:"column", justifyContent:"center", alignItems:"center", textAlign:"center" }}>
+              <FileText size={36} color="var(--cyan)" style={{ marginBottom:"14px", opacity:0.9 }} />
+              <h3 style={{ fontSize:"18px", fontWeight:700, marginBottom:"8px" }}>Export Compliance Report</h3>
+              <p style={{ fontSize:"13px", color:"var(--text-secondary)", marginBottom:"24px", maxWidth:"340px", lineHeight:"1.6" }}>
+                Generate official PDF audit report: vulnerability assessment, replacement rationale, and implementation timeline.
+              </p>
+              <button onClick={handleDownloadPDF} disabled={downloading || loading} suppressHydrationWarning className="btn-primary" style={{ width:"100%", justifyContent:"center", padding:"14px 24px", fontSize:"14px" }}>
+                {downloading ? <><Loader2 size={16} style={{ animation:"spin 0.7s linear infinite" }} /> Generating PDF...</> : <><Download size={16} /> Download PDF Audit Report</>}
+              </button>
             </div>
           </div>
         </div>
