@@ -243,7 +243,9 @@ function ProxyControlTab() {
                 <span style={{ fontSize:"11px", fontWeight:500, opacity:0.8 }}>{sub}</span>
                 {active && (
                   <span style={{ padding:"3px 10px", borderRadius:"4px", fontSize:"10px", fontWeight:800,
-                    background:`${color}33`, color }}>● CURRENT</span>
+                    background:`${color}33`, color, display:"flex", alignItems:"center", gap:"4px" }}>
+                    <CheckCircle size={10} /> CURRENT
+                  </span>
                 )}
               </button>
             ))}
@@ -449,7 +451,7 @@ function AlgorithmAuditTab() {
                     <div style={{ fontFamily:"monospace", fontSize:"11.5px", background:"rgba(0,0,0,0.5)", borderRadius:"10px", padding:"14px 16px", border:"1px solid rgba(234,179,8,0.3)", lineHeight:"1.8", overflowX:"auto" }}>
                       <div style={{ color:"#eab308", marginBottom:"4px" }}>// Point your domain DNS CNAME to QuantumShield Cloud Edge</div>
                       <div style={{ color:"#f8fafc", marginBottom:"8px" }}>checkout.myshop.com CNAME proxy.quantumshield.io</div>
-                      <div style={{ color:"var(--text-muted)", fontSize:"11px" }}>🔒 Zero infrastructure to run — Managed ML-KEM-768 edge routing, automatic SSL &amp; DDoS protection.</div>
+                      <div style={{ color:"var(--text-muted)", fontSize:"11px" }}>Zero infrastructure to run — Managed ML-KEM-768 edge routing, automatic SSL &amp; DDoS protection.</div>
                     </div>
                   </div>
                 )}

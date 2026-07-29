@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import {
@@ -11,6 +11,7 @@ import {
   XCircle,
   Cpu,
   Lock,
+  Unlock,
   Play,
   RefreshCw,
   Loader2,
@@ -278,6 +279,19 @@ export default function AttackPage() {
   const activePayload = inputMode === "live" ? capturedPacket : parseCustomHexDetails(customHex);
   const activeMethod = (activePayload?.method || "card").toUpperCase();
 
+  // Sliding tab pill indicator
+  const [tabStyle, setTabStyle] = useState<{ left: number; width: number }>({ left: 0, width: 0 });
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const activeIndex = inputMode === "live" ? 0 : 1;
+
+  useEffect(() => {
+    const el = tabRefs.current[activeIndex];
+    if (el) {
+      setTabStyle({ left: el.offsetLeft, width: el.offsetWidth });
+    }
+  }, [activeIndex]);
+
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
       <Navbar />
@@ -296,32 +310,32 @@ export default function AttackPage() {
 
         {/* Input Target Selection Bar */}
         <div style={{ marginTop: "32px", padding: "24px", borderRadius: "16px", background: "rgba(15, 23, 42, 0.8)", border: "1px solid var(--border)" }}>
-          <div style={{ display: "flex", gap: "12px", marginBottom: "20px" }}>
+
+          {/* Mode selector tabs */}
+          <div className="tab-bar" style={{ marginBottom: "20px", position: "relative" }}>
+            <div
+              className="tab-indicator"
+              style={{
+                transform: `translateX(${tabStyle.left}px)`,
+                width: `${tabStyle.width}px`,
+                opacity: tabStyle.width > 0 ? 1 : 0,
+              }}
+            />
             <button
+              ref={(el) => { tabRefs.current[0] = el; }}
               onClick={() => { setInputMode("live"); setError(null); }}
               suppressHydrationWarning
-              style={{
-                padding: "10px 20px", borderRadius: "8px", fontWeight: 700, fontSize: "13px", cursor: "pointer",
-                display: "flex", alignItems: "center", gap: "8px",
-                border: `1px solid ${inputMode === "live" ? "#06b6d4" : "var(--border)"}`,
-                background: inputMode === "live" ? "rgba(6,182,212,0.15)" : "rgba(255,255,255,0.02)",
-                color: inputMode === "live" ? "#06b6d4" : "var(--text-muted)",
-              }}
+              className={`tab-btn${inputMode === "live" ? " active" : ""}`}
             >
-              <Radio size={16} /> Target Live Captured Packet
+              <Radio size={14} /> Live Captured Packet
             </button>
             <button
+              ref={(el) => { tabRefs.current[1] = el; }}
               onClick={() => { setInputMode("custom"); setError(null); }}
               suppressHydrationWarning
-              style={{
-                padding: "10px 20px", borderRadius: "8px", fontWeight: 700, fontSize: "13px", cursor: "pointer",
-                display: "flex", alignItems: "center", gap: "8px",
-                border: `1px solid ${inputMode === "custom" ? "#06b6d4" : "var(--border)"}`,
-                background: inputMode === "custom" ? "rgba(6,182,212,0.15)" : "rgba(255,255,255,0.02)",
-                color: inputMode === "custom" ? "#06b6d4" : "var(--text-muted)",
-              }}
+              className={`tab-btn${inputMode === "custom" ? " active" : ""}`}
             >
-              <Clipboard size={16} /> Paste Custom Wireshark Hex Payload
+              <Clipboard size={14} /> Paste Wireshark Hex
             </button>
           </div>
 
@@ -339,7 +353,6 @@ export default function AttackPage() {
                     </span>
                     <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>ID: {capturedPacket.id} · {capturedPacket.timestamp}</span>
                   </div>
-
                   <p style={{ fontSize: "15px", fontWeight: 800, color: "#fff", margin: "4px 0" }}>
                     Merchant: {capturedPacket.merchant || "ShopEasy Store"} · Amount: ₹{capturedPacket.amount} · Method: {activeMethod} · RSA N={capturedPacket?.raw_payload?.rsa_config?.N || capturedPacket?.raw_payload?.rsa_modulus_n || capturedPacket?.rsa_config?.N || "?"}
                   </p>
@@ -348,50 +361,48 @@ export default function AttackPage() {
                   </p>
                 </div>
               ) : (
-                <div style={{ color: "#ef4444", fontSize: "13px", fontWeight: 700 }}>
-                  ⚠️ No packet captured yet. Go to ShopEasy (port 3001) and complete a checkout to capture a live transaction payload!
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#ef4444", fontSize: "13px", fontWeight: 700 }}>
+                  <AlertTriangle size={15} />
+                  No packet captured. Go to ShopEasy (port 3001) and complete a checkout first.
                 </div>
               )}
 
               <button
                 onClick={fetchLatestCapturedPacket}
                 suppressHydrationWarning
-                style={{ padding: "8px 14px", borderRadius: "8px", background: "rgba(255,255,255,0.05)", border: "1px solid var(--border)", color: "#fff", fontSize: "12px", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}
+                className="btn-outline"
+                style={{ padding: "8px 14px", fontSize: "12px" }}
               >
-                <RefreshCw size={14} /> Refresh Packet Log
+                <RefreshCw size={14} /> Refresh
               </button>
             </div>
           ) : (
             <div>
-              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>
-                Paste Raw Wireshark Hex String (e.g. 000000000000...504f535420...):
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                Raw Wireshark Hex Payload
               </label>
               <div style={{ marginTop: "8px" }}>
                 <textarea
                   rows={3}
                   value={customHex}
                   onChange={(e) => { setCustomHex(e.target.value); setError(null); }}
-                  placeholder="Paste raw Wireshark hex stream (e.g., 0000000000000000000000000800450002d45c3540004006ddec7f0000017f000001add4...)"
-                  style={{ width: "100%", padding: "12px", borderRadius: "8px", border: "1px solid var(--border)", background: "rgba(0,0,0,0.5)", color: "#fff", fontFamily: "monospace", fontSize: "12px" }}
+                  placeholder="Paste raw Wireshark hex stream (e.g., 0000000000000000000000000800450002d45c...)"
+                  style={{ width: "100%", padding: "12px", borderRadius: "8px", border: "1px solid var(--border)", background: "rgba(0,0,0,0.5)", color: "#fff", fontFamily: "monospace", fontSize: "12px", resize: "vertical", outline: "none" }}
                 />
               </div>
             </div>
           )}
 
-          {/* DUAL EXECUTION BUTTONS */}
-          <div style={{ display: "flex", gap: "14px", marginTop: "24px", alignItems: "center" }}>
+          {/* Launch buttons */}
+          <div style={{ display: "flex", gap: "12px", marginTop: "24px", flexWrap: "wrap", justifyContent: "flex-end" }}>
             <button
               onClick={() => startAttack(false)}
               disabled={isBtnDisabled}
               suppressHydrationWarning
-              style={{
-                padding: "12px 24px", borderRadius: "10px", fontWeight: 700, fontSize: "14px", cursor: "pointer",
-                background: "linear-gradient(135deg, #06b6d4, #0891b2)", color: "#ffffff", border: "none",
-                display: "flex", alignItems: "center", gap: "8px", boxShadow: "0 0 16px rgba(6,182,212,0.3)",
-                opacity: isBtnDisabled ? 0.5 : 1,
-              }}
+              className="btn-outline"
+              style={{ opacity: isBtnDisabled ? 0.5 : 1, padding: "9px 18px", fontSize: "13px" }}
             >
-              {loading ? <Loader2 size={18} style={{ animation: "spin 0.7s linear infinite" }} /> : <ArrowRight size={18} />}
+              {loading ? <Loader2 size={15} style={{ animation: "spin 0.7s linear infinite" }} /> : null}
               Step-by-Step Attack
             </button>
 
@@ -399,22 +410,25 @@ export default function AttackPage() {
               onClick={() => startAttack(true)}
               disabled={isBtnDisabled}
               suppressHydrationWarning
+              className="btn-outline"
               style={{
-                padding: "12px 24px", borderRadius: "10px", fontWeight: 700, fontSize: "14px", cursor: "pointer",
-                background: "rgba(234,179,8,0.15)", color: "#eab308", border: "1px solid rgba(234,179,8,0.4)",
-                display: "flex", alignItems: "center", gap: "8px",
                 opacity: isBtnDisabled ? 0.5 : 1,
+                padding: "9px 18px",
+                fontSize: "13px",
+                borderColor: "rgba(234, 179, 8, 0.4)",
+                color: "#eab308",
               }}
             >
-              {autoRunning ? <Loader2 size={18} style={{ animation: "spin 0.7s linear infinite" }} /> : <Zap size={18} color="#eab308" />}
-              Auto-Run Attack
+              {autoRunning ? <Loader2 size={15} style={{ animation: "spin 0.7s linear infinite" }} /> : null}
+              Auto-Run All Steps
             </button>
           </div>
         </div>
 
         {error && (
-          <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.5)", color: "#ef4444", marginTop: "20px", fontSize: "14px", fontWeight: 700 }}>
-            ⚠️ {error}
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "14px 18px", borderRadius: "12px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.4)", color: "#ef4444", marginTop: "20px", fontSize: "14px", fontWeight: 600 }}>
+            <span style={{ flexShrink: 0 }}><AlertTriangle size={16} /></span>
+            {error}
           </div>
         )}
       </div>
@@ -445,32 +459,30 @@ export default function AttackPage() {
                   </span>
                 </div>
 
-                {/* Stepper Buttons */}
-                <div style={{ display: "flex", gap: "8px", marginBottom: "24px" }}>
+                {/* Step pill navigator */}
+                <div style={{ display: "flex", alignItems: "center", marginBottom: "28px" }}>
                   {[1, 2, 3, 4, 5].map((s) => (
                     <button
                       key={s}
                       onClick={() => setCurrentStep(s)}
                       suppressHydrationWarning
-                      style={{
-                        flex: 1, padding: "10px", borderRadius: "8px", fontSize: "13px", fontWeight: 700, cursor: "pointer",
-                        background: currentStep === s ? "#ef4444" : "rgba(0,0,0,0.4)",
-                        color: currentStep === s ? "#fff" : "var(--text-muted)",
-                        border: currentStep === s ? "1px solid #ef4444" : "1px solid var(--border)",
-                      }}
+                      className={`step-pill${
+                        currentStep === s ? " active-red" :
+                        s < currentStep ? " done" : ""
+                      }`}
                     >
-                      Step {s}
+                      {s < currentStep ? <CheckCircle size={14} /> : s}
                     </button>
                   ))}
                 </div>
 
                 {/* Active Step Content */}
                 {attackResult.steps[currentStep - 1] && (
-                  <div style={{ padding: "20px", borderRadius: "12px", background: "rgba(0,0,0,0.5)", border: "1px solid var(--border)", marginBottom: "24px" }}>
-                    <span style={{ fontSize: "12px", color: "#ef4444", fontWeight: 800, textTransform: "uppercase" }}>
-                      Step {currentStep}: {attackResult.steps[currentStep - 1].label}
+                  <div key={currentStep} className="slide-in" style={{ padding: "20px", borderRadius: "12px", background: "rgba(0,0,0,0.5)", border: "1px solid rgba(239,68,68,0.2)", marginBottom: "24px" }}>
+                    <span style={{ fontSize: "11px", color: "#ef4444", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: "8px" }}>
+                      Step {currentStep} of 5 — {attackResult.steps[currentStep - 1].label}
                     </span>
-                    <p style={{ fontSize: "15px", color: "#fff", lineHeight: "1.6", marginTop: "6px" }}>
+                    <p style={{ fontSize: "15px", color: "var(--text-primary)", lineHeight: "1.7", margin: 0 }}>
                       {attackResult.steps[currentStep - 1].detail}
                     </p>
                   </div>
@@ -512,8 +524,10 @@ export default function AttackPage() {
 
                     {/* Step 5: Actual decrypted payload from Shor's Algorithm */}
                     <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(0,0,0,0.7)", border: "1px solid rgba(239,68,68,0.5)" }}>
-                      <span style={{ fontSize: "12px", fontWeight: 800, color: "#ef4444", textTransform: "uppercase" }}>
-                        🔓 Decrypted RSA Payload (Exposed):
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
+                        <Unlock size={13} color="#ef4444" />
+                        <span style={{ fontSize: "12px", fontWeight: 800, color: "#ef4444", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                          Decrypted RSA Payload (Exposed):
                       </span>
                       {attackResult?.decrypted_payload ? (() => {
                         let parsed: Record<string, string | number> | null = null;
@@ -541,19 +555,25 @@ export default function AttackPage() {
                           No ciphertext in vault yet. Make a payment on ShopEasy first.
                         </div>
                       )}
+                      </div>
                     </div>
                   </div>
                 )}
 
-                {/* Manual Next Button */}
+                {/* Next Step button */}
                 {currentStep < 5 && (
                   <button
                     onClick={() => setCurrentStep((s) => s + 1)}
-                    className="btn btn-outline"
                     suppressHydrationWarning
-                    style={{ width: "100%", marginTop: "16px", borderColor: "rgba(239,68,68,0.4)", color: "#ef4444", padding: "12px" }}
+                    style={{
+                      width: "100%", marginTop: "16px", padding: "11px 20px", borderRadius: "10px",
+                      border: "1px solid rgba(239,68,68,0.35)", background: "rgba(239,68,68,0.06)",
+                      color: "#ef4444", fontWeight: 700, fontSize: "13px", cursor: "pointer",
+                      display: "flex", alignItems: "center", justifyContent: "center", gap: "8px",
+                      transition: "all 0.2s ease",
+                    }}
                   >
-                    Next Step → (Step {currentStep + 1})
+                    Advance to Step {currentStep + 1} <ChevronRight size={15} />
                   </button>
                 )}
               </div>
@@ -577,32 +597,30 @@ export default function AttackPage() {
                   </span>
                 </div>
 
-                {/* Stepper Buttons */}
-                <div style={{ display: "flex", gap: "8px", marginBottom: "24px" }}>
+                {/* Step pill navigator */}
+                <div style={{ display: "flex", alignItems: "center", marginBottom: "28px" }}>
                   {[1, 2, 3, 4, 5].map((s) => (
                     <button
                       key={s}
                       onClick={() => setCurrentStep(s)}
                       suppressHydrationWarning
-                      style={{
-                        flex: 1, padding: "10px", borderRadius: "8px", fontSize: "13px", fontWeight: 700, cursor: "pointer",
-                        background: currentStep === s ? "#22c55e" : "rgba(0,0,0,0.4)",
-                        color: currentStep === s ? "#fff" : "var(--text-muted)",
-                        border: currentStep === s ? "1px solid #22c55e" : "1px solid var(--border)",
-                      }}
+                      className={`step-pill${
+                        currentStep === s ? " active-green" :
+                        s < currentStep ? " done" : ""
+                      }`}
                     >
-                      Step {s}
+                      {s < currentStep ? <CheckCircle size={14} /> : s}
                     </button>
                   ))}
                 </div>
 
                 {/* Active Step Content */}
                 {attackResult.steps[currentStep - 1] && (
-                  <div style={{ padding: "20px", borderRadius: "12px", background: "rgba(0,0,0,0.5)", border: "1px solid var(--border)", marginBottom: "24px" }}>
-                    <span style={{ fontSize: "12px", color: "#22c55e", fontWeight: 800, textTransform: "uppercase" }}>
-                      Step {currentStep}: {attackResult.steps[currentStep - 1].label}
+                  <div key={currentStep} className="slide-in" style={{ padding: "20px", borderRadius: "12px", background: "rgba(0,0,0,0.5)", border: "1px solid rgba(34,197,94,0.2)", marginBottom: "24px" }}>
+                    <span style={{ fontSize: "11px", color: "#22c55e", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: "8px" }}>
+                      Step {currentStep} of 5 — {attackResult.steps[currentStep - 1].label}
                     </span>
-                    <p style={{ fontSize: "15px", color: "#fff", lineHeight: "1.6", marginTop: "6px" }}>
+                    <p style={{ fontSize: "15px", color: "var(--text-primary)", lineHeight: "1.7", margin: 0 }}>
                       {attackResult.steps[currentStep - 1].detail}
                     </p>
                   </div>
@@ -638,9 +656,12 @@ export default function AttackPage() {
                       return (
                         <div style={{ padding: "16px", borderRadius: "12px", background: "rgba(0,0,0,0.7)", border: "1px solid rgba(34,197,94,0.5)" }}>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-                            <span style={{ fontSize: "12px", fontWeight: 800, color: "#22c55e", textTransform: "uppercase" as const }}>
-                              🔒 ML-KEM-768 Ciphertext Intercepted (Unreadable by Shor&apos;s):
+                            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                            <Lock size={13} color="#22c55e" />
+                            <span style={{ fontSize: "12px", fontWeight: 800, color: "#22c55e", textTransform: "uppercase" as const, letterSpacing: "0.05em" }}>
+                              ML-KEM-768 Ciphertext — Unreadable by Shor&apos;s
                             </span>
+                          </div>
                             {sizeBytes && (
                               <span style={{ fontSize: "11px", color: "rgba(34,197,94,0.7)", fontFamily: "monospace" }}>
                                 {sizeBytes} bytes · {source}
@@ -655,8 +676,9 @@ export default function AttackPage() {
                               Payment: {capturedPacket.payment_summary} · ₹{capturedPacket.amount}
                             </div>
                           )}
-                          <div style={{ marginTop: "10px", padding: "8px 12px", borderRadius: "6px", background: "rgba(34,197,94,0.08)", fontSize: "11px", color: "rgba(34,197,94,0.8)" }}>
-                            ⚛ No N = p×q exists in this ciphertext. Shor&apos;s algorithm has no structure to exploit. The shared secret is mathematically irrecoverable without the secret key.
+                          <div style={{ marginTop: "10px", padding: "8px 12px", borderRadius: "6px", background: "rgba(34,197,94,0.08)", fontSize: "11px", color: "rgba(34,197,94,0.8)", display: "flex", alignItems: "flex-start", gap: "6px" }}>
+                            <ShieldCheck size={12} style={{ marginTop: "1px", flexShrink: 0 }} />
+                            No N = p×q exists in this ciphertext. Shor&apos;s algorithm has no periodic structure to exploit. The shared secret is mathematically irrecoverable without the private key.
                           </div>
                         </div>
                       );
@@ -665,15 +687,20 @@ export default function AttackPage() {
                 )}
 
 
-                {/* Manual Next Button */}
+                {/* Next Step button */}
                 {currentStep < 5 && (
                   <button
                     onClick={() => setCurrentStep((s) => s + 1)}
-                    className="btn btn-outline"
                     suppressHydrationWarning
-                    style={{ width: "100%", marginTop: "16px", borderColor: "rgba(34,197,94,0.4)", color: "#22c55e", padding: "12px" }}
+                    style={{
+                      width: "100%", marginTop: "16px", padding: "11px 20px", borderRadius: "10px",
+                      border: "1px solid rgba(34,197,94,0.35)", background: "rgba(34,197,94,0.06)",
+                      color: "#22c55e", fontWeight: 700, fontSize: "13px", cursor: "pointer",
+                      display: "flex", alignItems: "center", justifyContent: "center", gap: "8px",
+                      transition: "all 0.2s ease",
+                    }}
                   >
-                    Next Step → (Step {currentStep + 1})
+                    Advance to Step {currentStep + 1} <ChevronRight size={15} />
                   </button>
                 )}
               </div>

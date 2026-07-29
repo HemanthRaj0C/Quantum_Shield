@@ -152,7 +152,7 @@ export default function Home() {
         <div style={{ maxWidth: "860px", margin: "0 auto", position: "relative" }}>
           <div className="fade-up" style={{ marginBottom: "24px" }}>
             <span className="badge badge-cyan">
-              <span className="pulse-dot cyan" style={{ width: "6px", height: "6px" }} />
+              <span className="status-indicator cyan" style={{ width: "6px", height: "6px" }} />
               NIST FIPS 203 — August 2024 Standard
             </span>
           </div>
@@ -492,10 +492,8 @@ export default function Home() {
                     {f.description}
                   </p>
                   <div
+                    className="feature-arrow"
                     style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "6px",
                       marginTop: "16px",
                       color: f.badgeColor,
                       fontSize: "13px",

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/Navbar";
 import {
-  BarChart3, Shield, Zap, Play, RefreshCw, Loader2,
+  BarChart3, Shield, Zap, Play, Loader2, AlertTriangle,
   CheckCircle, ArrowUpRight, Cpu, Clock, Key, Award
 } from "lucide-react";
 import {
@@ -55,11 +55,31 @@ interface BenchmarkResponse {
   };
 }
 
+const SAMPLE_SIZES = [
+  { n: 10, label: "Quick" },
+  { n: 50, label: "Normal" },
+  { n: 100, label: "Standard" },
+  { n: 500, label: "Thorough" },
+];
+
 export default function BenchmarkPage() {
   const [sampleSize, setSampleSize] = useState<number>(100);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<BenchmarkResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Sliding tab pill indicator
+  const [tabStyle, setTabStyle] = useState<{ left: number; width: number }>({ left: 0, width: 0 });
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const activeIndex = SAMPLE_SIZES.findIndex((s) => s.n === sampleSize);
+
+  useEffect(() => {
+    const el = tabRefs.current[activeIndex];
+    if (el) {
+      setTabStyle({ left: el.offsetLeft, width: el.offsetWidth });
+    }
+  }, [activeIndex]);
 
   async function runBenchmark() {
     setLoading(true);
@@ -95,41 +115,55 @@ export default function BenchmarkPage() {
 
         {/* Controls */}
         <div style={{ display: "flex", gap: "16px", alignItems: "center", marginTop: "28px", flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <span style={{ fontSize: "13px", color: "var(--text-muted)", fontWeight: 600 }}>Sample Size:</span>
-            {[10, 50, 100, 500].map((n) => (
-              <button
-                key={n}
-                onClick={() => setSampleSize(n)}
-                disabled={loading}
+          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+            <span style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>Sample Size</span>
+            <div className="tab-bar" style={{ position: "relative" }}>
+              <div
+                className="tab-indicator"
                 style={{
-                  padding: "6px 14px",
-                  borderRadius: "8px",
-                  fontSize: "13px",
-                  fontWeight: 600,
-                  border: `1px solid ${sampleSize === n ? "var(--cyan)" : "var(--border)"}`,
-                  background: sampleSize === n ? "var(--cyan-glow)" : "transparent",
-                  color: sampleSize === n ? "var(--cyan)" : "var(--text-secondary)",
-                  cursor: "pointer",
+                  transform: `translateX(${tabStyle.left}px)`,
+                  width: `${tabStyle.width}px`,
+                  opacity: tabStyle.width > 0 ? 1 : 0,
                 }}
-              >
-                {n} txns
-              </button>
-            ))}
+              />
+              {SAMPLE_SIZES.map(({ n, label }, idx) => (
+                <button
+                  key={n}
+                  ref={(el) => { tabRefs.current[idx] = el; }}
+                  onClick={() => setSampleSize(n)}
+                  disabled={loading}
+                  className={`tab-btn${sampleSize === n ? " active" : ""}`}
+                >
+                  {n}
+                  <span style={{ fontSize: "10px", opacity: 0.7 }}>{label}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
-          <button onClick={runBenchmark} disabled={loading} className="btn-primary">
+          <button
+            onClick={runBenchmark}
+            disabled={loading}
+            className="btn-outline"
+            style={{
+              marginTop: "18px",
+              opacity: loading ? 0.5 : 1,
+              padding: "9px 18px",
+              fontSize: "13px",
+            }}
+          >
             {loading ? (
-              <><Loader2 size={18} style={{ animation: "spin 0.7s linear infinite" }} /> Running Benchmark ({sampleSize})...</>
+              <><Loader2 size={15} style={{ animation: "spin 0.7s linear infinite" }} /> Running {sampleSize} txns...</>
             ) : (
-              <><Play size={18} /> Run Benchmark</>
+              <><Play size={15} /> Run Benchmark</>
             )}
           </button>
         </div>
 
         {error && (
-          <div style={{ marginTop: "16px", padding: "12px 16px", borderRadius: "10px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#ef4444", fontSize: "14px" }}>
-            ⚠ {error} — Ensure backend is running.
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "16px", padding: "12px 16px", borderRadius: "10px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#ef4444", fontSize: "14px" }}>
+            <AlertTriangle size={15} />
+            {error} — Ensure backend is running.
           </div>
         )}
       </div>

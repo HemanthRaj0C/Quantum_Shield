@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/Navbar";
 import {
   Lock,
+  Unlock,
   Shield,
   Zap,
   AlertTriangle,
@@ -362,6 +363,19 @@ export default function GatewayPage() {
   const currentModeStr = activeTab === "laptop" ? form.mode : mobileMode;
   const interceptedPacket = result ? getInterceptedPacket(result) : "";
 
+  // Sliding tab pill indicator
+  const [tabStyle, setTabStyle] = useState<{ left: number; width: number }>({ left: 0, width: 0 });
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const activeIndex = activeTab === "laptop" ? 0 : 1;
+
+  useEffect(() => {
+    const el = tabRefs.current[activeIndex];
+    if (el) {
+      setTabStyle({ left: el.offsetLeft, width: el.offsetWidth });
+    }
+  }, [activeIndex]);
+
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
       <Navbar />
@@ -369,40 +383,38 @@ export default function GatewayPage() {
       {/* Header */}
       <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "48px 24px 32px" }}>
         <div className="badge badge-cyan" style={{ marginBottom: "16px" }}>
-          <Lock size={12} /> Live Payment Gateway Checkout & Interceptor
+          <Lock size={12} /> Live Payment Gateway Checkout &amp; Interceptor
         </div>
         <h1 style={{ fontSize: "clamp(28px, 4vw, 44px)", marginBottom: "12px" }}>
-          Live Payment Gateway & Interceptor
+          Live Payment Gateway &amp; Interceptor
         </h1>
         <p style={{ color: "var(--text-secondary)", fontSize: "16px", maxWidth: "640px" }}>
           Transmit synthetic payment payloads directly on your laptop or scan the live QR code with any mobile phone over your local Wi-Fi network.
         </p>
 
         {/* Tab Switcher */}
-        <div style={{ display: "flex", gap: "12px", marginTop: "28px" }}>
-          <button
-            onClick={() => { setActiveTab("laptop"); resetAll(); }}
+        <div className="tab-bar" style={{ marginTop: "28px", position: "relative" }}>
+          <div
+            className="tab-indicator"
             style={{
-              padding: "10px 20px", borderRadius: "10px", fontWeight: 700, fontSize: "14px",
-              cursor: "pointer", display: "flex", alignItems: "center", gap: "8px",
-              border: `1px solid ${activeTab === "laptop" ? "var(--cyan)" : "var(--border)"}`,
-              background: activeTab === "laptop" ? "var(--cyan-glow)" : "rgba(255,255,255,0.02)",
-              color: activeTab === "laptop" ? "var(--cyan)" : "var(--text-secondary)",
+              transform: `translateX(${tabStyle.left}px)`,
+              width: `${tabStyle.width}px`,
+              opacity: tabStyle.width > 0 ? 1 : 0,
             }}
+          />
+          <button
+            ref={(el) => { tabRefs.current[0] = el; }}
+            onClick={() => { setActiveTab("laptop"); resetAll(); }}
+            className={`tab-btn${activeTab === "laptop" ? " active" : ""}`}
           >
-            <Laptop size={18} /> Laptop Checkout Form
+            <Laptop size={15} /> Laptop Checkout Form
           </button>
           <button
+            ref={(el) => { tabRefs.current[1] = el; }}
             onClick={() => { setActiveTab("mobile"); resetAll(); }}
-            style={{
-              padding: "10px 20px", borderRadius: "10px", fontWeight: 700, fontSize: "14px",
-              cursor: "pointer", display: "flex", alignItems: "center", gap: "8px",
-              border: `1px solid ${activeTab === "mobile" ? "var(--cyan)" : "var(--border)"}`,
-              background: activeTab === "mobile" ? "var(--cyan-glow)" : "rgba(255,255,255,0.02)",
-              color: activeTab === "mobile" ? "var(--cyan)" : "var(--text-secondary)",
-            }}
+            className={`tab-btn${activeTab === "mobile" ? " active" : ""}`}
           >
-            <Smartphone size={18} /> Mobile QR Interceptor (Wi-Fi)
+            <Smartphone size={15} /> Mobile QR Interceptor
           </button>
         </div>
       </div>
@@ -702,7 +714,9 @@ export default function GatewayPage() {
           {/* Error */}
           {error && (
             <div style={{ padding: "20px", borderRadius: "12px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)" }}>
-              <p style={{ color: "#ef4444", fontSize: "14px" }}>⚠ {error}</p>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#ef4444", fontSize: "14px", marginBottom: "6px" }}>
+                <AlertTriangle size={15} /> {error}
+              </div>
               <p style={{ color: "var(--text-muted)", fontSize: "12px", marginTop: "6px" }}>
                 Make sure Flask is running: <code style={{ color: "var(--cyan)" }}>cd backend && python app.py</code>
               </p>
@@ -743,26 +757,18 @@ export default function GatewayPage() {
                 <button
                   onClick={handleStep1_Intercept}
                   disabled={step1Done || step1Loading}
-                  style={{
-                    width: "100%", justifyContent: "space-between", padding: "12px 16px",
-                    borderRadius: "10px", display: "flex", alignItems: "center", cursor: step1Done ? "default" : "pointer",
-                    background: step1Done ? "rgba(34,197,94,0.1)" : "rgba(6,182,212,0.1)",
-                    border: `1px solid ${step1Done ? "#22c55e66" : "rgba(6,182,212,0.4)"}`,
-                    color: step1Done ? "#22c55e" : "#fff",
-                    boxShadow: "none",
-                    transition: "all 0.2s",
-                  }}
+                  className={`action-btn ${step1Done ? "done-green" : "pending-cyan"}`}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <Radio size={16} color={step1Done ? "#22c55e" : "var(--cyan)"} />
-                    <span style={{ fontWeight: 700, fontSize: "13px" }}>Step 1: Intercept Packet on Wire</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                    {step1Done ? <CheckCircle size={15} color="#22c55e" /> : <Radio size={15} color="var(--cyan)" />}
+                    <span>Step 1 — Intercept Packet on Wire</span>
                   </div>
                   {step1Loading ? (
-                    <Loader2 size={16} style={{ animation: "spin 0.7s linear infinite" }} />
+                    <Loader2 size={15} style={{ animation: "spin 0.7s linear infinite" }} />
                   ) : step1Done ? (
-                    <span style={{ fontSize: "12px", fontWeight: 700 }}>✓ Captured</span>
+                    <span style={{ fontSize: "12px" }}>Captured</span>
                   ) : (
-                    <ArrowRight size={16} color="var(--cyan)" />
+                    <ArrowRight size={15} color="var(--cyan)" />
                   )}
                 </button>
 
@@ -786,26 +792,18 @@ export default function GatewayPage() {
                   <button
                     onClick={handleStep2_Analyse}
                     disabled={step2Done || step2Loading}
-                    style={{
-                      width: "100%", justifyContent: "space-between", padding: "12px 16px",
-                      borderRadius: "10px", display: "flex", alignItems: "center", cursor: step2Done ? "default" : "pointer",
-                      background: step2Done ? "rgba(34,197,94,0.1)" : "rgba(6,182,212,0.1)",
-                      border: `1px solid ${step2Done ? "#22c55e66" : "rgba(6,182,212,0.4)"}`,
-                      color: step2Done ? "#22c55e" : "#fff",
-                      boxShadow: "none",
-                      transition: "all 0.2s",
-                    }}
+                    className={`action-btn ${step2Done ? "done-green" : "pending-cyan"}`}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <Search size={16} color={step2Done ? "#22c55e" : "var(--cyan)"} />
-                      <span style={{ fontWeight: 700, fontSize: "13px" }}>Step 2: Analyse Cipher Structure</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                      {step2Done ? <CheckCircle size={15} color="#22c55e" /> : <Search size={15} color="var(--cyan)" />}
+                      <span>Step 2 — Analyse Cipher Structure</span>
                     </div>
                     {step2Loading ? (
-                      <Loader2 size={16} style={{ animation: "spin 0.7s linear infinite" }} />
+                      <Loader2 size={15} style={{ animation: "spin 0.7s linear infinite" }} />
                     ) : step2Done ? (
-                      <span style={{ fontSize: "12px", fontWeight: 700 }}>✓ Analyzed</span>
+                      <span style={{ fontSize: "12px" }}>Analyzed</span>
                     ) : (
-                      <ArrowRight size={16} color="var(--cyan)" />
+                      <ArrowRight size={15} color="var(--cyan)" />
                     )}
                   </button>
 
@@ -829,7 +827,11 @@ export default function GatewayPage() {
                         <div>
                           <span style={{ color: "var(--text-muted)" }}>Exploitability:</span>
                           <p style={{ fontWeight: 800, color: currentModeStr === "classical" ? "#ef4444" : "#22c55e" }}>
-                            {currentModeStr === "classical" ? "EXPLOITABLE VIA SHOR'S ⚠️" : "NO EXPLOITABLE PERIOD 🛡️"}
+                            {currentModeStr === "classical" ? (
+                              <span style={{ display: "flex", alignItems: "center", gap: "6px" }}><AlertTriangle size={13} /> Exploitable via Shor&apos;s Algorithm</span>
+                            ) : (
+                              <span style={{ display: "flex", alignItems: "center", gap: "6px" }}><ShieldCheck size={13} /> No Exploitable Periodic Structure</span>
+                            )}
                           </p>
                         </div>
                       </div>
@@ -844,30 +846,25 @@ export default function GatewayPage() {
                   <button
                     onClick={handleStep3_Shor}
                     disabled={step3Done || step3Loading}
-                    style={{
-                      width: "100%", justifyContent: "space-between", padding: "12px 16px",
-                      borderRadius: "10px", display: "flex", alignItems: "center", cursor: step3Done ? "default" : "pointer",
-                      background: step3Done
-                        ? (currentModeStr === "classical" ? "rgba(239,68,68,0.15)" : "rgba(34,197,94,0.15)")
-                        : "linear-gradient(135deg, #06b6d4, #0891b2)",
-                      border: step3Done
-                        ? `1px solid ${currentModeStr === "classical" ? "#ef444466" : "#22c55e66"}`
-                        : "none",
-                      color: step3Done ? (currentModeStr === "classical" ? "#ef4444" : "#22c55e") : "#020817",
-                      boxShadow: step3Done ? "none" : "0 0 16px rgba(6,182,212,0.3)",
-                      transition: "all 0.2s",
-                    }}
+                    className={`action-btn ${
+                      step3Done
+                        ? (currentModeStr === "classical" ? "done-red" : "done-green")
+                        : "primary-cyan"
+                    }`}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <Cpu size={16} color={step3Done ? (currentModeStr === "classical" ? "#ef4444" : "#22c55e") : "#020817"} />
-                      <span style={{ fontWeight: 700, fontSize: "13px" }}>Step 3: Launch Shor&apos;s Quantum Algorithm</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                      {step3Done
+                        ? (currentModeStr === "classical" ? <AlertTriangle size={15} /> : <ShieldCheck size={15} />)
+                        : <Cpu size={15} color="#020817" />
+                      }
+                      <span style={{ color: step3Done ? "inherit" : "#020817" }}>Step 3 — Launch Shor&apos;s Quantum Algorithm</span>
                     </div>
                     {step3Loading ? (
-                      <Loader2 size={16} style={{ animation: "spin 0.7s linear infinite" }} />
+                      <Loader2 size={15} style={{ animation: "spin 0.7s linear infinite", color: step3Done ? "inherit" : "#020817" }} />
                     ) : step3Done ? (
-                      <span style={{ fontSize: "12px", fontWeight: 700 }}>{currentModeStr === "classical" ? "✓ Key Recovered" : "✗ Attack Failed"}</span>
+                      <span style={{ fontSize: "12px" }}>{currentModeStr === "classical" ? "Key Recovered" : "Attack Failed"}</span>
                     ) : (
-                      <ArrowRight size={16} color="#020817" />
+                      <ArrowRight size={15} color="#020817" />
                     )}
                   </button>
 
@@ -909,30 +906,36 @@ export default function GatewayPage() {
                   <button
                     onClick={handleStep4_Decrypt}
                     disabled={step4Done || step4Loading}
+                    className={`action-btn ${
+                      step4Done
+                        ? (currentModeStr === "classical" ? "done-red" : "done-green")
+                        : currentModeStr === "classical" ? "done-red" : "done-green"
+                    }`}
                     style={{
-                      width: "100%", justifyContent: "space-between", padding: "12px 16px",
-                      borderRadius: "10px", display: "flex", alignItems: "center", cursor: step4Done ? "default" : "pointer",
-                      background: currentModeStr === "classical"
+                      background: step4Done ? undefined : currentModeStr === "classical"
                         ? "linear-gradient(135deg, #ef4444, #dc2626)"
                         : "linear-gradient(135deg, #22c55e, #16a34a)",
-                      border: "none",
-                      color: "#fff",
-                      boxShadow: step4Done ? "none" : `0 0 16px ${currentModeStr === "classical" ? "rgba(239,68,68,0.3)" : "rgba(34,197,94,0.3)"}`,
-                      transition: "all 0.2s",
+                      color: step4Done ? undefined : "#fff",
+                      border: step4Done ? undefined : "none",
+                      boxShadow: step4Done ? undefined : `0 0 16px ${currentModeStr === "classical" ? "rgba(239,68,68,0.25)" : "rgba(34,197,94,0.25)"}`,
+                      cursor: step4Done ? "default" : "pointer",
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <Key size={16} />
-                      <span style={{ fontWeight: 700, fontSize: "13px" }}>
-                        {currentModeStr === "classical" ? "Step 4: Decrypt Transaction Data" : "Step 4: Attempt Decryption"}
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                      {step4Done
+                        ? (currentModeStr === "classical" ? <Unlock size={15} /> : <Lock size={15} />)
+                        : <Key size={15} color="#fff" />
+                      }
+                      <span style={{ color: step4Done ? undefined : "#fff" }}>
+                        {currentModeStr === "classical" ? "Step 4 — Decrypt Transaction Data" : "Step 4 — Attempt Decryption"}
                       </span>
                     </div>
                     {step4Loading ? (
-                      <Loader2 size={16} style={{ animation: "spin 0.7s linear infinite" }} />
+                      <Loader2 size={15} style={{ animation: "spin 0.7s linear infinite", color: step4Done ? undefined : "#fff" }} />
                     ) : step4Done ? (
-                      <span style={{ fontSize: "12px", fontWeight: 700 }}>✓ Complete</span>
+                      <span style={{ fontSize: "12px" }}>Complete</span>
                     ) : (
-                      <ArrowRight size={16} />
+                      <ArrowRight size={15} color="#fff" />
                     )}
                   </button>
 
@@ -957,7 +960,8 @@ export default function GatewayPage() {
                           </div>
 
                           <p style={{ fontSize: "12px", color: "var(--text-secondary)", lineHeight: "1.5" }}>
-                            ⚠️ Attacker has recovered the full plaintext payload. Funds can be redirected or replayed.
+                            <AlertTriangle size={13} style={{ display: "inline", marginRight: "4px", color: "#ef4444" }} />
+                            Attacker has recovered the full plaintext payload. Funds can be redirected or replayed.
                           </p>
                         </div>
                       ) : (

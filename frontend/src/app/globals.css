@@ -105,7 +105,36 @@ h1, h2, h3, h4, h5, h6 { font-weight: 700; letter-spacing: -0.02em; line-height:
   background-size: 40px 40px;
 }
 
-/* ─── Pulse Dot ───────────────────────────────────────────────────────────── */
+/* ─── Status Indicator (replaces pulse-dot) ───────────────────────────────── */
+/* A clean, professional status indicator without the bouncing ring animation */
+.status-indicator {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.status-indicator::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  opacity: 0.3;
+}
+/* Breathing glow — slow, subtle, professional */
+@keyframes status-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 currentColor; opacity: 1; }
+  50%       { box-shadow: 0 0 6px 2px currentColor; opacity: 0.85; }
+}
+.status-indicator.cyan  { background: var(--cyan);  color: var(--cyan);  animation: status-breathe 3s ease-in-out infinite; }
+.status-indicator.green { background: var(--green); color: var(--green); animation: status-breathe 3s ease-in-out infinite; }
+.status-indicator.red   { background: var(--red);   color: var(--red);   animation: status-breathe 3s ease-in-out infinite; }
+.status-indicator.orange{ background: var(--orange); color: var(--orange); }
+
+/* Legacy pulse-dot — kept for backward compat but replaced in new components */
 .pulse-dot {
   position: relative;
   display: inline-block;
@@ -113,24 +142,173 @@ h1, h2, h3, h4, h5, h6 { font-weight: 700; letter-spacing: -0.02em; line-height:
   height: 8px;
   border-radius: 50%;
 }
-.pulse-dot::after {
+.pulse-dot.green   { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.pulse-dot.red     { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+.pulse-dot.cyan    { background: var(--cyan);  box-shadow: 0 0 6px var(--cyan); }
+
+/* ─── Tab Button System ───────────────────────────────────────────────────── */
+/* Consistent tab navigation used across all pages */
+.tab-bar {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  width: fit-content;
+  position: relative;
+}
+
+.tab-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 10px;
+  background: rgba(6, 182, 212, 0.14);
+  border: 1px solid rgba(6, 182, 212, 0.4);
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  transition: color 0.2s ease;
+  white-space: nowrap;
+  position: relative;
+  z-index: 1;
+}
+.tab-btn:hover {
+  color: var(--text-secondary);
+}
+.tab-btn.active {
+  color: var(--cyan);
+}
+.tab-btn.active-red {
+  color: var(--red);
+}
+.tab-btn.active-green {
+  color: var(--green);
+}
+
+/* ─── Step Pill System ────────────────────────────────────────────────────── */
+/* Used in attack page stepper — cleaner pill design */
+.step-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.03);
+  color: var(--text-muted);
+  transition: all 0.2s ease;
+  position: relative;
+  flex-shrink: 0;
+}
+.step-pill::after {
   content: '';
   position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  animation: pulse-ring 2s ease-out infinite;
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 1px;
+  background: var(--border);
 }
-.pulse-dot.green   { background: var(--green); }
-.pulse-dot.green::after { border: 1px solid var(--green); }
-.pulse-dot.red     { background: var(--red); }
-.pulse-dot.red::after   { border: 1px solid var(--red); }
-.pulse-dot.cyan    { background: var(--cyan); }
-.pulse-dot.cyan::after  { border: 1px solid var(--cyan); }
+.step-pill:last-child::after { display: none; }
 
-@keyframes pulse-ring {
-  0%   { transform: scale(1); opacity: 1; }
-  100% { transform: scale(2.5); opacity: 0; }
+.step-pill.done {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.4);
+  color: var(--green);
 }
+.step-pill.done::after { background: rgba(34, 197, 94, 0.3); }
+
+.step-pill.active-red {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: var(--red);
+  color: var(--red);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.2);
+}
+.step-pill.active-red::after { background: var(--border); }
+
+.step-pill.active-green {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: var(--green);
+  color: var(--green);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.2);
+}
+.step-pill.active-green::after { background: var(--border); }
+
+/* ─── Action Button System ────────────────────────────────────────────────── */
+/* Progressive attack step buttons */
+.action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.02);
+  color: var(--text-muted);
+  transition: all 0.2s ease;
+}
+.action-btn:not(:disabled):hover {
+  background: rgba(255,255,255,0.05);
+  border-color: var(--border-strong);
+}
+.action-btn.pending-cyan {
+  background: rgba(6, 182, 212, 0.07);
+  border-color: rgba(6, 182, 212, 0.3);
+  color: #fff;
+}
+.action-btn.pending-cyan:not(:disabled):hover {
+  background: rgba(6, 182, 212, 0.14);
+  border-color: rgba(6, 182, 212, 0.5);
+  box-shadow: 0 0 16px rgba(6, 182, 212, 0.15);
+}
+.action-btn.primary-cyan {
+  background: linear-gradient(135deg, #06b6d4, #0891b2);
+  border-color: transparent;
+  color: #020817;
+  box-shadow: 0 0 20px rgba(6, 182, 212, 0.3);
+}
+.action-btn.primary-cyan:hover {
+  box-shadow: 0 4px 24px rgba(6, 182, 212, 0.45);
+  transform: translateY(-1px);
+}
+.action-btn.done-green {
+  background: rgba(34, 197, 94, 0.1);
+  border-color: rgba(34, 197, 94, 0.35);
+  color: var(--green);
+  cursor: default;
+}
+.action-btn.done-red {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: var(--red);
+  cursor: default;
+}
+.action-btn:disabled { opacity: 0.55; }
 
 /* ─── Hex Block (for key display) ────────────────────────────────────────── */
 .hex-block {
@@ -278,3 +456,19 @@ h1, h2, h3, h4, h5, h6 { font-weight: 700; letter-spacing: -0.02em; line-height:
 .fade-up-3 { animation: fade-up 0.6s 0.3s ease both; }
 .fade-up-4 { animation: fade-up 0.6s 0.4s ease both; }
 .fade-up-5 { animation: fade-up 0.6s 0.5s ease both; }
+
+/* ─── Slide In Animation (step detail cards) ──────────────────────────────── */
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.slide-in { animation: slide-in 0.25s ease forwards; }
+
+/* ─── Feature Card Arrow Hover ────────────────────────────────────────────── */
+.feature-arrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: gap 0.2s ease;
+}
+.glass-hover:hover .feature-arrow { gap: 10px; }
