@@ -58,10 +58,30 @@ HARVEST_VAULT = []     # Stores all intercepted transactions
 INTERCEPTION_LOG = []  # Lightweight log for /api/proxy/log
 
 # ── Crypto engines ────────────────────────────────────────────────────────────
-pqc_engine = PQCEncryptor()
+# ML-KEM-768 = NIST FIPS 203 standard (finalized Aug 2024)
+# This matches what @noble/post-quantum ml_kem768 implements in the browser,
+# so browser encapsulate() ↔ proxy decapsulate() are wire-compatible.
+pqc_engine = PQCEncryptor(algorithm="ML-KEM-768")
 pqc_engine.generate_keypair()
 
 classical_engine = ClassicalEncryptor()
+
+
+# ── XOR decrypt helper (mirrors browser xorEncrypt) ─────────────────────────
+
+def xor_decrypt(hex_str: str, k: int) -> str:
+    """Reverse of browser xorEncrypt(str, k): each byte b XOR ((k*(i+1)) % 256)."""
+    data = bytes.fromhex(hex_str)
+    out  = bytes(b ^ ((k * (i + 1)) % 256) for i, b in enumerate(data))
+    return out.decode("utf-8", errors="replace")
+
+
+def xor_decrypt_with_secret(hex_str: str, secret_hex: str) -> str:
+    """XOR-decrypt payload using Kyber shared secret bytes as repeating key."""
+    data   = bytes.fromhex(hex_str)
+    key    = bytes.fromhex(secret_hex)
+    out    = bytes(b ^ key[i % len(key)] for i, b in enumerate(data))
+    return out.decode("utf-8", errors="replace")
 
 
 # ── Vault helper ──────────────────────────────────────────────────────────────
@@ -100,6 +120,8 @@ def add_to_vault(payload: dict, merchant_response: dict, is_pqc: bool) -> dict:
             "amount": amount,
             "method": method,
         },
+        # Kyber ciphertext (populated in KYBER mode)
+        "kyber_ciphertext": payload.get("kyber_ciphertext", ""),
     }
 
     HARVEST_VAULT.insert(0, record)
@@ -173,6 +195,103 @@ def proxy_payment():
     }
 
     return jsonify(response_payload), 200
+
+
+# ── Kyber-encrypted payment endpoint ─────────────────────────────────────────
+
+@proxy_app.route("/api/proxy/pubkey", methods=["GET"])
+def get_kyber_pubkey():
+    """Return the proxy's ML-KEM-768 public key as hex. Browser uses this to encapsulate."""
+    if pqc_engine.public_key is None:
+        return jsonify({"error": "Keypair not generated"}), 500
+    return jsonify({
+        "public_key_hex": pqc_engine.public_key.hex(),
+        "algorithm": pqc_engine.algorithm,   # "ML-KEM-768" — matches @noble/post-quantum ml_kem768
+        "public_key_size_bytes": len(pqc_engine.public_key),
+        "note": "Use this public key with ml_kem768.encapsulate(). Send kyber_ciphertext to /api/proxy/pay/kyber",
+    })
+
+
+@proxy_app.route("/api/proxy/pay/kyber", methods=["POST", "OPTIONS"])
+def proxy_payment_kyber():
+    """
+    Accepts a Kyber-KEM-encrypted payment from the browser.
+
+    Browser sends:
+      {
+        kyber_ciphertext:        <hex>  — KEM ciphertext (encapsulated shared secret)
+        kyber_encrypted_payload: <hex>  — payload XOR-encrypted with shared secret
+        amount:                  <int>
+        method:                  <str>
+        payment_summary:         <str>
+      }
+
+    This proxy:
+      1. Decapsulates kyber_ciphertext with the secret key → recovers shared_secret
+      2. XOR-decrypts kyber_encrypted_payload with shared_secret → plaintext JSON
+      3. Forwards to merchant (3001/api/pay) for order_id
+      4. Stores the Kyber ciphertext (NOT the plaintext) in the vault
+    """
+    if request.method == "OPTIONS":
+        return jsonify({"status": "OK"}), 200
+
+    data = request.get_json(force=True) or {}
+
+    kyber_ct_hex = data.get("kyber_ciphertext", "")
+    kyber_payload_hex = data.get("kyber_encrypted_payload", "")
+
+    # ── 1. Decapsulate to recover shared secret ───────────────────────────────
+    try:
+        decap_result = pqc_engine.decapsulate(kyber_ct_hex)
+        shared_secret_hex = decap_result["shared_secret"]
+    except Exception as ex:
+        return jsonify({"error": f"Kyber decapsulation failed: {ex}"}), 400
+
+    # ── 2. XOR-decrypt the payload with the shared secret ────────────────────
+    try:
+        plaintext = xor_decrypt_with_secret(kyber_payload_hex, shared_secret_hex)
+        payment_data = json.loads(plaintext)
+    except Exception as ex:
+        return jsonify({"error": f"Payload decryption failed: {ex}"}), 400
+
+    # ── 3. Forward to ShopEasy merchant ──────────────────────────────────────
+    forward_body = json.dumps(payment_data).encode("utf-8")
+    try:
+        merchant_req = urllib.request.Request(
+            "http://localhost:3001/api/pay",
+            data=forward_body,
+            headers={"Content-Type": "application/json", "User-Agent": "QuantumShield-Proxy/1.0"},
+            method="POST",
+        )
+        with urllib.request.urlopen(merchant_req, timeout=5) as resp:
+            merchant_response = json.loads(resp.read().decode("utf-8"))
+    except Exception as ex:
+        merchant_response = {"order_id": f"SE-K{len(HARVEST_VAULT)+1001}", "merchant": "ShopEasy Store"}
+
+    # ── 4. Store KYBER ciphertext in vault (not plaintext!) ───────────────────
+    vault_payload = {
+        "amount": data.get("amount", payment_data.get("amount", 0)),
+        "method": data.get("method", payment_data.get("method", "card")),
+        "payment_summary": data.get("payment_summary", ""),
+        "kyber_ciphertext": kyber_ct_hex,          # what Wireshark sees on wire
+        "kyber_encrypted_payload": kyber_payload_hex,
+        # NO rsa_encrypted_key — Shor's has nothing to work with
+        "rsa_encrypted_key": "",
+        "xor_encrypted_payload": "",
+        "rsa_config": {},
+    }
+    record = add_to_vault(vault_payload, merchant_response, is_pqc=True)
+
+    return jsonify({
+        "status": "SUCCESS",
+        "order_id": merchant_response.get("order_id", record["id"]),
+        "amount": vault_payload["amount"],
+        "merchant": "ShopEasy Store",
+        "pqc_secured": True,
+        "mode": "KYBER-768 (PQC)",
+        "tx_hash": record["tx_hash"],
+        "kyber_ciphertext_preview": kyber_ct_hex[:64] + "...",
+    }), 200
 
 
 # ── Control endpoints ─────────────────────────────────────────────────────────

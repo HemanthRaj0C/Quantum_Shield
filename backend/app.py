@@ -334,9 +334,45 @@ def attack_rsa():
 
 
 
-@app.route("/api/attack/kyber", methods=["GET"])
+@app.route("/api/attack/kyber", methods=["GET", "POST"])
 def attack_kyber():
-    return jsonify(simulator.simulate_kyber_attack())
+    """
+    Simulate Shor's Algorithm attack against a Kyber-768 encrypted packet.
+
+    GET  /api/attack/kyber          — generic simulation (no ciphertext)
+    POST /api/attack/kyber          — pass {kyber_ciphertext, source} to embed
+                                      the actual intercepted ciphertext in the result
+
+    Result always: ATTACK FAILED — QUANTUM SAFE
+    """
+    result = simulator.simulate_kyber_attack()
+
+    if request.method == "POST" and request.json:
+        body = request.json
+        kyber_ct = body.get("kyber_ciphertext", "")
+        source = body.get("source", "live_vault")
+
+        # Embed the actual captured Kyber ciphertext in the result
+        # so the UI can display it alongside the ATTACK FAILED banner.
+        # This proves that even though Wireshark captured these bytes,
+        # Shor's algorithm cannot extract the shared secret from them.
+        if kyber_ct:
+            result["intercepted_kyber_ciphertext"] = kyber_ct
+            result["ciphertext_source"] = (
+                "Pasted from Wireshark TCP hex stream" if source == "wireshark_paste"
+                else "Auto-captured from proxy vault"
+            )
+            result["ciphertext_size_bytes"] = len(kyber_ct) // 2
+            result["why_shor_fails"] = (
+                "This is ML-KEM-768 (FIPS 203) ciphertext. It encapsulates a shared "
+                "secret using Module-LWE lattice arithmetic. Shor's period-finding "
+                "algorithm requires an integer N = p×q to factor — there is no such "
+                "structure in lattice ciphertexts. Intercepting this gives an attacker "
+                "zero information about the shared secret."
+            )
+
+    return jsonify(result)
+
 
 
 @app.route("/api/attack/hybrid", methods=["GET"])
