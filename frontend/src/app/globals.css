@@ -1,0 +1,459 @@
+@import "tailwindcss";
+
+/* ─── Design Tokens ───────────────────────────────────────────────────────── */
+:root {
+  --bg-base:       #020817;
+  --bg-surface:    #0f1629;
+  --bg-card:       #111827;
+  --bg-card-hover: #161f35;
+
+  --border:        rgba(6, 182, 212, 0.15);
+  --border-strong: rgba(6, 182, 212, 0.35);
+
+  --cyan:          #06b6d4;
+  --cyan-dim:      #0891b2;
+  --cyan-glow:     rgba(6, 182, 212, 0.12);
+
+  --red:           #ef4444;
+  --red-glow:      rgba(239, 68, 68, 0.15);
+  --orange:        #f97316;
+  --orange-glow:   rgba(249, 115, 22, 0.15);
+  --green:         #22c55e;
+  --green-glow:    rgba(34, 197, 94, 0.15);
+
+  --text-primary:  #f1f5f9;
+  --text-secondary:#94a3b8;
+  --text-muted:    #475569;
+}
+
+/* ─── Base ────────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+/* ─── Scrollbar ───────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-base); }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+
+/* ─── Hide Number Input Spinners ──────────────────────────────────────────── */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+
+/* ─── Typography ──────────────────────────────────────────────────────────── */
+h1, h2, h3, h4, h5, h6 { font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+
+/* ─── Glassmorphism Card ──────────────────────────────────────────────────── */
+.glass {
+  background: rgba(15, 22, 41, 0.7);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.glass-hover {
+  transition: all 0.3s ease;
+}
+.glass-hover:hover {
+  background: rgba(21, 31, 55, 0.85);
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(6, 182, 212, 0.08);
+}
+
+/* ─── Glow Effects ────────────────────────────────────────────────────────── */
+.glow-cyan  { box-shadow: 0 0 24px rgba(6, 182, 212, 0.25); }
+.glow-red   { box-shadow: 0 0 24px rgba(239, 68, 68, 0.25); }
+.glow-green { box-shadow: 0 0 24px rgba(34, 197, 94, 0.25); }
+
+/* ─── Gradient Text ───────────────────────────────────────────────────────── */
+.gradient-text {
+  background: linear-gradient(135deg, #06b6d4 0%, #a855f7 50%, #06b6d4 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: shimmer 4s linear infinite;
+}
+
+@keyframes shimmer {
+  0%   { background-position: 0% center; }
+  100% { background-position: 200% center; }
+}
+
+/* ─── Animated Grid Background ───────────────────────────────────────────── */
+.grid-bg {
+  background-image:
+    linear-gradient(rgba(6, 182, 212, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(6, 182, 212, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* ─── Status Indicator (replaces pulse-dot) ───────────────────────────────── */
+/* A clean, professional status indicator without the bouncing ring animation */
+.status-indicator {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.status-indicator::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  opacity: 0.3;
+}
+/* Breathing glow — slow, subtle, professional */
+@keyframes status-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 currentColor; opacity: 1; }
+  50%       { box-shadow: 0 0 6px 2px currentColor; opacity: 0.85; }
+}
+.status-indicator.cyan  { background: var(--cyan);  color: var(--cyan);  animation: status-breathe 3s ease-in-out infinite; }
+.status-indicator.green { background: var(--green); color: var(--green); animation: status-breathe 3s ease-in-out infinite; }
+.status-indicator.red   { background: var(--red);   color: var(--red);   animation: status-breathe 3s ease-in-out infinite; }
+.status-indicator.orange{ background: var(--orange); color: var(--orange); }
+
+/* Legacy pulse-dot — kept for backward compat but replaced in new components */
+.pulse-dot {
+  position: relative;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.pulse-dot.green   { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.pulse-dot.red     { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+.pulse-dot.cyan    { background: var(--cyan);  box-shadow: 0 0 6px var(--cyan); }
+
+/* ─── Tab Button System ───────────────────────────────────────────────────── */
+/* Consistent tab navigation used across all pages */
+.tab-bar {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  width: fit-content;
+  position: relative;
+}
+
+.tab-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 10px;
+  background: rgba(6, 182, 212, 0.14);
+  border: 1px solid rgba(6, 182, 212, 0.4);
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  transition: color 0.2s ease;
+  white-space: nowrap;
+  position: relative;
+  z-index: 1;
+}
+.tab-btn:hover {
+  color: var(--text-secondary);
+}
+.tab-btn.active {
+  color: var(--cyan);
+}
+.tab-btn.active-red {
+  color: var(--red);
+}
+.tab-btn.active-green {
+  color: var(--green);
+}
+
+/* ─── Step Pill System ────────────────────────────────────────────────────── */
+/* Used in attack page stepper — cleaner pill design */
+.step-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.03);
+  color: var(--text-muted);
+  transition: all 0.2s ease;
+  position: relative;
+  flex-shrink: 0;
+}
+.step-pill::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 1px;
+  background: var(--border);
+}
+.step-pill:last-child::after { display: none; }
+
+.step-pill.done {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.4);
+  color: var(--green);
+}
+.step-pill.done::after { background: rgba(34, 197, 94, 0.3); }
+
+.step-pill.active-red {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: var(--red);
+  color: var(--red);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.2);
+}
+.step-pill.active-red::after { background: var(--border); }
+
+.step-pill.active-green {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: var(--green);
+  color: var(--green);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.2);
+}
+.step-pill.active-green::after { background: var(--border); }
+
+/* ─── Action Button System ────────────────────────────────────────────────── */
+/* Progressive attack step buttons */
+.action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.02);
+  color: var(--text-muted);
+  transition: all 0.2s ease;
+}
+.action-btn:not(:disabled):hover {
+  background: rgba(255,255,255,0.05);
+  border-color: var(--border-strong);
+}
+.action-btn.pending-cyan {
+  background: rgba(6, 182, 212, 0.07);
+  border-color: rgba(6, 182, 212, 0.3);
+  color: #fff;
+}
+.action-btn.pending-cyan:not(:disabled):hover {
+  background: rgba(6, 182, 212, 0.14);
+  border-color: rgba(6, 182, 212, 0.5);
+  box-shadow: 0 0 16px rgba(6, 182, 212, 0.15);
+}
+.action-btn.primary-cyan {
+  background: linear-gradient(135deg, #06b6d4, #0891b2);
+  border-color: transparent;
+  color: #020817;
+  box-shadow: 0 0 20px rgba(6, 182, 212, 0.3);
+}
+.action-btn.primary-cyan:hover {
+  box-shadow: 0 4px 24px rgba(6, 182, 212, 0.45);
+  transform: translateY(-1px);
+}
+.action-btn.done-green {
+  background: rgba(34, 197, 94, 0.1);
+  border-color: rgba(34, 197, 94, 0.35);
+  color: var(--green);
+  cursor: default;
+}
+.action-btn.done-red {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: var(--red);
+  cursor: default;
+}
+.action-btn:disabled { opacity: 0.55; }
+
+/* ─── Hex Block (for key display) ────────────────────────────────────────── */
+.hex-block {
+  font-family: 'Geist Mono', 'Fira Code', monospace;
+  font-size: 11px;
+  line-height: 1.7;
+  word-break: break-all;
+  color: var(--cyan);
+  background: rgba(6, 182, 212, 0.04);
+  border: 1px solid rgba(6, 182, 212, 0.1);
+  border-radius: 8px;
+  padding: 12px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+/* ─── Status Badges ───────────────────────────────────────────────────────── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.badge-red    { background: var(--red-glow);    color: var(--red);    border: 1px solid rgba(239,68,68,0.3); }
+.badge-green  { background: var(--green-glow);  color: var(--green);  border: 1px solid rgba(34,197,94,0.3); }
+.badge-orange { background: var(--orange-glow); color: var(--orange); border: 1px solid rgba(249,115,22,0.3); }
+.badge-cyan   { background: var(--cyan-glow);   color: var(--cyan);   border: 1px solid rgba(6,182,212,0.3); }
+
+/* ─── Buttons ─────────────────────────────────────────────────────────────── */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 28px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 15px;
+  background: linear-gradient(135deg, #06b6d4, #0891b2);
+  color: #020817;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+}
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(6, 182, 212, 0.4);
+  background: linear-gradient(135deg, #22d3ee, #06b6d4);
+}
+.btn-primary:active { transform: translateY(0); }
+
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 28px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 15px;
+  background: transparent;
+  color: var(--cyan);
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+}
+.btn-outline:hover {
+  background: var(--cyan-glow);
+  border-color: var(--cyan);
+  transform: translateY(-1px);
+}
+
+/* ─── Navigation ──────────────────────────────────────────────────────────── */
+.nav-link {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+.nav-link:hover { color: var(--text-primary); background: rgba(255,255,255,0.05); }
+.nav-link.active { color: var(--cyan); }
+
+/* ─── Step Indicator ──────────────────────────────────────────────────────── */
+.step-line {
+  position: relative;
+  padding-left: 32px;
+}
+.step-line::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 24px;
+  bottom: -24px;
+  width: 1px;
+  background: var(--border);
+}
+.step-line:last-child::before { display: none; }
+
+/* ─── Loading Spinner ─────────────────────────────────────────────────────── */
+.spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(6, 182, 212, 0.2);
+  border-top-color: var(--cyan);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+
+
+/* ─── Fade In Animation ───────────────────────────────────────────────────── */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.fade-up { animation: fade-up 0.6s ease forwards; }
+.fade-up-1 { animation: fade-up 0.6s 0.1s ease both; }
+.fade-up-2 { animation: fade-up 0.6s 0.2s ease both; }
+.fade-up-3 { animation: fade-up 0.6s 0.3s ease both; }
+.fade-up-4 { animation: fade-up 0.6s 0.4s ease both; }
+.fade-up-5 { animation: fade-up 0.6s 0.5s ease both; }
+
+/* ─── Slide In Animation (step detail cards) ──────────────────────────────── */
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.slide-in { animation: slide-in 0.25s ease forwards; }
+
+/* ─── Feature Card Arrow Hover ────────────────────────────────────────────── */
+.feature-arrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: gap 0.2s ease;
+}
+.glass-hover:hover .feature-arrow { gap: 10px; }
