@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
-import { CheckCircle, Shield } from "lucide-react";
+import { CheckCircle } from "lucide-react";
 import PaymentForm from "@/components/PaymentForm";
 import { getJson, postJson } from "@/lib/client";
 import { seal, type PublicKey } from "@/lib/envelope";
@@ -28,34 +28,31 @@ export default function MobilePayPage({ params }: { params: Promise<{ id: string
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "#020817", color: "#f1f5f9", display: "flex", justifyContent: "center", padding: "20px" }}>
-      <div style={{ width: "100%", maxWidth: "420px" }}>
-        <h1 style={{ display: "flex", gap: "10px", justifyContent: "center", alignItems: "center", fontSize: "20px", margin: "8px 0 20px" }}>
-          <Shield size={22} color="#06b6d4" /> Phone checkout
-        </h1>
-        <div style={{ background: "rgba(15,22,41,0.9)", border: "1px solid rgba(6,182,212,0.2)", borderRadius: "16px", padding: "22px" }}>
-          {receipt ? (
-            <div style={{ textAlign: "center" }}>
-              <CheckCircle size={44} color="#22c55e" style={{ margin: "0 auto 12px" }} />
-              <h2 style={{ fontSize: "18px", marginBottom: "8px" }}>Payment received</h2>
-              <p style={{ fontSize: "13px", color: "#94a3b8", marginBottom: "6px" }}>
-                {receipt.order_id} · ₹{receipt.amount.toLocaleString("en-IN")}
-              </p>
-              <p style={{ fontSize: "13px", color: MODE_INFO[receipt.mode].color, marginBottom: "18px" }}>
-                Sent as {receipt.wire_bytes} bytes, protected with {MODE_INFO[receipt.mode].label}. See the laptop screen.
-              </p>
-              <button className="btn-outline" onClick={() => setReceipt(null)} style={{ width: "100%", justifyContent: "center", padding: "10px" }}>
-                Send another payment
-              </button>
-            </div>
-          ) : (
-            <>
-              <PaymentForm busy={busy} onPay={pay} />
-              {error && <p style={{ color: "#ef4444", fontSize: "13px", marginTop: "10px" }}>{error}</p>}
-            </>
-          )}
-        </div>
+    <main style={{ maxWidth: 420, margin: "0 auto", padding: "28px 16px 48px" }}>
+      <header className="center" style={{ marginBottom: 20 }}>
+        <h2>Phone checkout</h2>
+        <p className="muted small" style={{ marginTop: 6 }}>Encrypted on this phone before it is sent.</p>
+      </header>
+      <div className="card" style={{ padding: 20 }}>
+        {receipt ? (
+          <div className="stack center">
+            <CheckCircle size={48} className="green" style={{ margin: "0 auto" }} />
+            <h3>Payment received</h3>
+            <p className="muted small">
+              {receipt.order_id}, ₹{receipt.amount.toLocaleString("en-IN")}
+            </p>
+            <p className="small">
+              Sent as {receipt.wire_bytes} bytes, protected with {MODE_INFO[receipt.mode].label}. See the laptop screen.
+            </p>
+            <button className="btn secondary wide" onClick={() => setReceipt(null)}>Send another payment</button>
+          </div>
+        ) : (
+          <>
+            <PaymentForm busy={busy} onPay={pay} />
+            {error && <p className="error" style={{ marginTop: 10 }}>{error}</p>}
+          </>
+        )}
       </div>
-    </div>
+    </main>
   );
 }

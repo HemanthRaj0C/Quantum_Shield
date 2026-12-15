@@ -1,9 +1,11 @@
-import type { Metadata } from "next";
-import { Inter, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import Navbar from "@/components/Navbar";
+import Spotlight from "@/components/Spotlight";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
+const geist = Geist({
+  variable: "--font-geist",
   subsets: ["latin"],
   display: "swap",
 });
@@ -28,6 +30,8 @@ export const metadata: Metadata = {
   ],
 };
 
+export const viewport: Viewport = { themeColor: "#08080c", colorScheme: "dark" };
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -36,9 +40,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${geistMono.variable} h-full`}
+      className={`${geist.variable} ${geistMono.variable} h-full`}
     >
-      <body className="min-h-full antialiased">{children}</body>
+      <body className="min-h-full antialiased">
+        <Navbar />
+        {children}
+        <Spotlight />
+      </body>
     </html>
   );
 }

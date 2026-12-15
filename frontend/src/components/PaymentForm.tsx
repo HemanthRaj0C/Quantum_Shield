@@ -1,7 +1,8 @@
 "use client";
 
+import Pill from "@/components/Pill";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Loader2, RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { getJson } from "@/lib/client";
 
 export interface Details {
@@ -53,20 +54,19 @@ export default function PaymentForm({ busy, onPay }: { busy: boolean; onPay: (pa
     });
   }
 
-  const input: React.CSSProperties = { width: "100%", padding: "10px 12px", borderRadius: "10px", border: "1px solid var(--border, rgba(6,182,212,0.2))", background: "rgba(255,255,255,0.03)", color: "#f1f5f9", fontSize: "14px", marginTop: "4px" };
   const field = (key: keyof Details, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <label style={{ fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", display: "block" }}>
+    <label className="field">
       {label}
-      <input required value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} style={input} {...extra} />
+      <input className="input" required value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} {...extra} />
     </label>
   );
 
   return (
-    <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: "12px", textAlign: "left" }}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+    <form onSubmit={submit} className="stack" style={{ gap: 14 }}>
+      <div className="segmented fill">
+        <Pill />
         {(["card", "upi"] as const).map((m) => (
-          <button key={m} type="button" className="btn-outline" onClick={() => setMethod(m)}
-            style={{ padding: "8px", justifyContent: "center", borderColor: method === m ? "var(--cyan)" : "var(--border)" }}>
+          <button key={m} type="button" aria-pressed={method === m} onClick={() => setMethod(m)}>
             {m === "card" ? "Card" : "UPI"}
           </button>
         ))}
@@ -74,20 +74,20 @@ export default function PaymentForm({ busy, onPay }: { busy: boolean; onPay: (pa
       {field("sender_name", "Payer name")}
       {method === "card" ? (
         <>
-          {field("card_number", "Card number (test)")}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+          {field("card_number", "Card number (test)", { inputMode: "numeric" })}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             {field("expiry", "Expiry")}
             {field("cvv", "CVV", { type: "password", maxLength: 4 })}
           </div>
         </>
       ) : field("upi_id", "UPI ID")}
       {field("amount", "Amount (₹)", { type: "number", min: 1 })}
-      {error && <p style={{ color: "#ef4444", fontSize: "12px" }}>{error}</p>}
-      <button type="button" onClick={fill} style={{ background: "none", border: "none", color: "var(--cyan)", cursor: "pointer", fontSize: "12px", alignSelf: "flex-start", display: "flex", gap: "6px", alignItems: "center" }}>
-        <RefreshCw size={12} /> New test data
+      {error && <p className="error">{error}</p>}
+      <button type="button" className="link-btn" style={{ alignSelf: "flex-start" }} onClick={fill}>
+        <RefreshCw size={13} /> New test data
       </button>
-      <button type="submit" disabled={busy} className="btn-primary" style={{ width: "100%", justifyContent: "center", padding: "12px" }}>
-        {busy ? <><Loader2 size={16} style={{ animation: "spin 0.7s linear infinite" }} /> Encrypting and sending...</> : <>Pay ₹{Number(form.amount || 0).toLocaleString("en-IN")} <ArrowRight size={16} /></>}
+      <button type="submit" disabled={busy || !Number(form.amount)} className="btn wide">
+        {busy ? <><Loader2 size={16} className="spin" /> Encrypting and sending</> : <>Pay ₹{Number(form.amount || 0).toLocaleString("en-IN")}</>}
       </button>
     </form>
   );

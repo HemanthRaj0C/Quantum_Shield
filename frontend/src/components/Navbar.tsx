@@ -2,111 +2,61 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import Pill from "@/components/Pill";
 
 const navItems = [
-  { href: "/",          label: "Home" },
-  { href: "/gateway",   label: "Live Gateway & Interceptor" },
-  { href: "/attack",    label: "Attack Visualizer" },
+  { href: "/gateway", label: "Gateway" },
+  { href: "/attack", label: "Attack" },
   { href: "/benchmark", label: "Benchmarks" },
-  { href: "/migrate",   label: "Migration Hub" },
+  { href: "/migrate", label: "Migration" },
 ];
 
 export default function Navbar() {
   const pathname = usePathname();
+  const [scrolled, setScrolled] = useState(false);
+  const [hidden, setHidden] = useState(false);
+
+  // The bar settles into a denser, narrower form once the page moves under it.
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 12);
+      // Out of the way while reading down, back as soon as you scroll up.
+      if (y > 120 && y > last + 2) setHidden(true);
+      else if (y < last - 4 || y <= 120) setHidden(false);
+      last = y;
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // The phone checkout is a single screen with no way out to the rest of the site.
+  if (pathname.startsWith("/pay/")) return null;
+
 
   return (
-    <nav
-      style={{
-        position: "sticky",
-        top: 0,
-        zIndex: 50,
-        background: "rgba(2, 8, 23, 0.85)",
-        backdropFilter: "blur(16px)",
-        borderBottom: "1px solid rgba(6, 182, 212, 0.12)",
-      }}
-    >
-      <div
-        style={{
-          maxWidth: "1280px",
-          margin: "0 auto",
-          padding: "0 24px",
-          height: "64px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-        }}
-      >
-        {/* Logo */}
-        <Link
-          href="/"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "10px",
-            textDecoration: "none",
-          }}
-        >
-          <span
-            style={{
-              fontWeight: 700,
-              fontSize: "18px",
-              letterSpacing: "-0.02em",
-              color: "#f1f5f9",
-            }}
-          >
-            Quantum<span style={{ color: "#06b6d4" }}>Shield</span>
-          </span>
+    <header className="nav-wrap" data-scrolled={scrolled || undefined} data-hidden={hidden || undefined}>
+      <nav className="nav" aria-label="Main">
+        <Link href="/" className="brand">
+          QuantumShield
         </Link>
-
-        {/* Desktop Nav */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "4px",
-          }}
-          className="desktop-nav"
-        >
-          {navItems.map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`nav-link${active ? " active" : ""}`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
+        <div className="nav-links">
+          <Pill />
+          <Pill hover items="a" />
+          <ul>
+            {navItems.map((item) => (
+              <li key={item.href}>
+                <Link href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
-
-        {/* Status badge */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            padding: "6px 14px",
-            borderRadius: "9999px",
-            background: "rgba(34, 197, 94, 0.08)",
-            border: "1px solid rgba(34, 197, 94, 0.2)",
-          }}
-          className="status-badge"
-        >
-          <span className="pulse-dot green" />
-          <span style={{ fontSize: "12px", color: "#22c55e", fontWeight: 600 }}>
-            NIST FIPS 203 Active
-          </span>
-        </div>
-      </div>
-
-      <style>{`
-        @media (max-width: 768px) {
-          .desktop-nav { display: none !important; }
-          .status-badge { display: none !important; }
-        }
-      `}</style>
-    </nav>
+      </nav>
+    </header>
   );
 }

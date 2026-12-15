@@ -1,9 +1,9 @@
 "use client";
 
+import Pill from "@/components/Pill";
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Eye, Laptop, Loader2, Lock, Skull, Smartphone } from "lucide-react";
-import Navbar from "@/components/Navbar";
+import { Laptop, Loader2, Smartphone } from "lucide-react";
 import PaymentForm from "@/components/PaymentForm";
 import AttackReport from "@/components/AttackReport";
 import { getJson, postJson } from "@/lib/client";
@@ -31,19 +31,26 @@ function Attacker({ receipt }: { receipt: Receipt }) {
   }
 
   return (
-    <div className="glass fade-up" style={{ padding: "24px", border: "1px solid rgba(239,68,68,0.3)" }}>
-      <h3 style={{ display: "flex", gap: "10px", alignItems: "center", color: "#ef4444", fontSize: "16px", marginBottom: "12px" }}>
-        <Skull size={18} /> Captured on the wire: {receipt.wire_bytes} bytes
-      </h3>
-      <pre className="hex-block" style={{ fontSize: "11px", maxHeight: "220px", overflow: "auto", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
-        {JSON.stringify(receipt.wire)}
-      </pre>
-      <button className="btn-primary" onClick={run} disabled={running} style={{ width: "100%", justifyContent: "center", margin: "14px 0" }}>
-        {running ? <><Loader2 size={16} style={{ animation: "spin 0.7s linear infinite" }} /> Running the attack...</> : "Run the attack on these bytes"}
-      </button>
-      {error && <p style={{ color: "#ef4444", fontSize: "13px" }}>{error}</p>}
-      {result && <AttackReport result={result} />}
-    </div>
+    <>
+      <section className="card">
+        <h3>2. On the wire</h3>
+        <p className="muted small" style={{ margin: "6px 0 12px" }}>Captured: {receipt.wire_bytes} bytes. This is all an eavesdropper gets.</p>
+        <details>
+          <summary>Show the bytes</summary>
+          <pre className="inset mono" style={{ maxHeight: 220, overflow: "auto", whiteSpace: "pre-wrap" }}>
+            {JSON.stringify(receipt.wire)}
+          </pre>
+        </details>
+      </section>
+      <section className="card stack">
+        <h3>3. The attacker</h3>
+        <button className="btn wide" onClick={run} disabled={running}>
+          {running ? <><Loader2 size={16} className="spin" /> Running the attack</> : "Run the attack on these bytes"}
+        </button>
+        {error && <p className="error">{error}</p>}
+        {result && <AttackReport result={result} />}
+      </section>
+    </>
   );
 }
 
@@ -117,76 +124,81 @@ export default function GatewayPage() {
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
-      <Navbar />
-      <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "48px 24px 60px" }}>
-        <div className="badge badge-cyan" style={{ marginBottom: "16px" }}><Lock size={12} /> Encrypt, capture, attack</div>
-        <h1 style={{ fontSize: "clamp(28px, 4vw, 44px)", marginBottom: "12px" }}>Payment gateway and interceptor</h1>
-        <p style={{ color: "var(--text-secondary)", maxWidth: "700px" }}>
-          Your browser or phone encrypts a synthetic payment, the receiver decrypts it, and the attacker works on the captured bytes.
-        </p>
+    <>
+      <main className="page">
+        <header className="page-head">
+          <h1>Make a payment. Watch it get attacked.</h1>
+          <p>Your browser or phone encrypts a synthetic payment, the receiver decrypts it, and the attacker works on the captured bytes.</p>
+        </header>
 
-        <div style={{ display: "flex", gap: "10px", margin: "24px 0", flexWrap: "wrap" }}>
-          {([["laptop", "Pay from this laptop", Laptop], ["phone", "Pay from a phone", Smartphone]] as const).map(([id, label, Icon]) => (
-            <button key={id} className="btn-outline" onClick={() => { setTab(id); setReceipt(null); }}
-              style={{ padding: "9px 16px", borderColor: tab === id ? "var(--cyan)" : "var(--border)" }}>
-              <Icon size={15} /> {label}
-            </button>
-          ))}
+        <div className="row between" style={{ marginBottom: 20 }}>
+          <div className="segmented">
+            <Pill />
+            {([["laptop", "Pay from this laptop", Laptop], ["phone", "Pay from a phone", Smartphone]] as const).map(([id, label, Icon]) => (
+              <button key={id} aria-pressed={tab === id} onClick={() => { setTab(id); setReceipt(null); }}>
+                <Icon size={14} /> {label}
+              </button>
+            ))}
+          </div>
+          <div className="segmented" aria-label="Protection">
+            <Pill />
+            {MODES.map((m) => (
+              <button key={m} aria-pressed={mode === m} onClick={() => chooseMode(m)}>
+                {MODE_INFO[m].label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: "24px", alignItems: "start" }}>
-          <div className="glass" style={{ padding: "28px" }}>
-            <p style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: "8px" }}>Protection</p>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px" }}>
-              {MODES.map((m) => (
-                <button key={m} className="btn-outline" onClick={() => chooseMode(m)}
-                  style={{ padding: "8px", justifyContent: "center", borderColor: mode === m ? MODE_INFO[m].color : "var(--border)", color: mode === m ? MODE_INFO[m].color : "var(--text-muted)" }}>
-                  {MODE_INFO[m].label}
-                </button>
-              ))}
+        <div className="split">
+          <section className="card stack">
+            <div>
+              <h3>1. You pay</h3>
+              <p className="muted small" style={{ marginTop: 6 }}>{MODE_INFO[mode].desc}</p>
             </div>
-            <p style={{ fontSize: "12px", color: "var(--text-muted)", margin: "8px 0 18px" }}>{MODE_INFO[mode].desc}</p>
 
             {tab === "laptop" ? (
               <PaymentForm busy={busy} onPay={payFromLaptop} />
             ) : (
-              <div style={{ textAlign: "center" }}>
+              <div className="center">
                 {payUrl ? (
                   <>
-                    <div style={{ display: "inline-block", background: "#fff", padding: "14px", borderRadius: "12px" }}>
+                    {/* Dark modules on white with a quiet margin, so phone cameras can read it. */}
+                    <div style={{ display: "inline-block", background: "#fff", padding: 16, borderRadius: 14 }}>
                       <QRCodeSVG value={payUrl} size={200} />
                     </div>
-                    <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "12px", wordBreak: "break-all" }}>
+                    <p className="faint" style={{ marginTop: 12, overflowWrap: "anywhere" }}>
                       Scan with a phone on the same Wi-Fi, or open {payUrl}
                     </p>
                   </>
-                ) : <p style={{ color: "var(--text-muted)" }}>Preparing the QR code...</p>}
+                ) : <p className="muted">Preparing the QR code</p>}
               </div>
             )}
 
             {receipt && (
-              <div style={{ marginTop: "18px", padding: "14px", borderRadius: "10px", border: "1px solid rgba(34,197,94,0.35)", background: "rgba(34,197,94,0.08)", fontSize: "12px", lineHeight: 1.8 }}>
-                <strong style={{ color: "#22c55e" }}>Receiver accepted {receipt.order_id} for ₹{receipt.amount.toLocaleString("en-IN")}</strong>
-                <div>Measured: {receipt.seal_ms !== undefined && `encrypt ${receipt.seal_ms.toFixed(1)} ms in this browser · `}decrypt {receipt.decrypt_ms} ms
-                  {receipt.round_trip_ms !== undefined && ` · round trip ${receipt.round_trip_ms.toFixed(0)} ms`}</div>
+              <div className="inset small reveal">
+                <strong className="green">Receiver accepted {receipt.order_id} for ₹{receipt.amount.toLocaleString("en-IN")}</strong>
+                <p className="muted">
+                  {receipt.seal_ms !== undefined && `Encrypted in this browser in ${receipt.seal_ms.toFixed(1)} ms. `}
+                  Decrypted in {receipt.decrypt_ms} ms.
+                  {receipt.round_trip_ms !== undefined && ` Round trip ${receipt.round_trip_ms.toFixed(0)} ms.`}
+                </p>
               </div>
             )}
-          </div>
+          </section>
 
-          <div>
-            {error && <p style={{ color: "#ef4444", fontSize: "14px", marginBottom: "12px" }}>{error}</p>}
+          <div className="stack">
+            {error && <p className="error">{error}</p>}
             {receipt ? (
               <Attacker key={receipt.order_id} receipt={receipt} />
             ) : (
-              <div className="glass" style={{ padding: "56px 32px", textAlign: "center", color: "var(--text-muted)" }}>
-                <Eye size={40} style={{ margin: "0 auto 14px", opacity: 0.3 }} />
-                <p>{tab === "laptop" ? "Send a payment to capture it here." : "Waiting for a payment from the phone."}</p>
+              <div className="card empty">
+                {tab === "laptop" ? "Send a payment to capture it here." : "Waiting for a payment from the phone."}
               </div>
             )}
           </div>
         </div>
-      </div>
-    </div>
+      </main>
+    </>
   );
 }

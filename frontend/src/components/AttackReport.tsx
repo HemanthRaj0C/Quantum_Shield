@@ -1,84 +1,99 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, ShieldCheck, Loader2 } from "lucide-react";
+import { Loader2, ShieldCheck, ShieldX } from "lucide-react";
 import type { AttackResult } from "@/lib/types";
 
-const STATUS_COLOR = { done: "#06b6d4", broken: "#ef4444", held: "#22c55e" };
-const VERDICT_COLOR = { red: "#ef4444", orange: "#eab308", green: "#22c55e" };
+const VERDICT_CLASS = { red: "red", orange: "orange", green: "green" };
 
-/** Everything here comes from the /api/attack response. */
-export default function AttackReport({ result }: { result: AttackResult }) {
+/** "card_number" -> "Card number" */
+export const fieldName = (key: string) => {
+  const words = key.replace(/_/g, " ").replace(/\bcvv\b/, "CVV").replace(/\bupi id\b/, "UPI ID");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** Everything here comes from the /api/attack response. The verdict shows first; `detailed` opens the working. */
+export default function AttackReport({ result, detailed = false }: { result: AttackResult; detailed?: boolean }) {
   const [circuitReady, setCircuitReady] = useState(false);
-  const color = VERDICT_COLOR[result.verdict_color];
   const last = result.shor?.attempts.at(-1);
-  const box: React.CSSProperties = { padding: "14px", borderRadius: "10px", background: "rgba(0,0,0,0.45)", border: "1px solid var(--border)" };
-  const small: React.CSSProperties = { fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700, marginBottom: "6px" };
+  const tone = VERDICT_CLASS[result.verdict_color];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-      <div style={{ padding: "18px", borderRadius: "12px", border: `2px solid ${color}`, background: `${color}1f` }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", color }}>
-          {result.recovered ? <AlertTriangle size={22} /> : <ShieldCheck size={22} />}
-          <strong style={{ fontSize: "17px" }}>{result.verdict}</strong>
+    <div className="stack">
+      <div className="inset reveal" style={{ padding: 20 }}>
+        <div className={`row ${tone}`} style={{ gap: 10, flexWrap: "nowrap" }}>
+          {result.recovered ? <ShieldX size={24} /> : <ShieldCheck size={24} />}
+          <h3>{result.verdict}</h3>
         </div>
-        <p style={{ fontSize: "13px", marginTop: "6px", color: "var(--text-secondary)" }}>
+        <p className="muted small" style={{ marginTop: 8 }}>
           {result.explanation} Attack took {result.seconds} s.
         </p>
+        {result.recovered && (
+          <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
+            <p className="faint" style={{ marginBottom: 10 }}>Recovered from the captured bytes</p>
+            <dl className="kv stagger">
+              {Object.entries(result.recovered).map(([k, v]) => (
+                <div key={k} style={{ display: "contents" }}>
+                  <dt>{fieldName(k)}</dt>
+                  <dd>{String(v)}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
       </div>
 
-      {result.recovered && (
-        <div style={{ ...box, borderColor: "rgba(239,68,68,0.5)" }}>
-          <p style={small}>Recovered from the captured bytes</p>
-          {Object.entries(result.recovered).map(([k, v]) => (
-            <div key={k} style={{ display: "flex", justifyContent: "space-between", gap: "12px", fontFamily: "monospace", fontSize: "13px" }}>
-              <span style={{ color: "var(--text-muted)" }}>{k}</span>
-              <span style={{ color: "#ef4444", wordBreak: "break-all", textAlign: "right" }}>{String(v)}</span>
-            </div>
+      <details open={detailed}>
+        <summary>How the attack worked</summary>
+        <ol className="steps stagger">
+          {result.steps.map((s, i) => (
+            <li key={s.label} className={s.status}>
+              <span className="n">{i + 1}</span>
+              <div>
+                <p style={{ fontWeight: 600 }}>{s.label}</p>
+                <p className="muted small">{s.detail}</p>
+              </div>
+            </li>
           ))}
-        </div>
-      )}
+        </ol>
 
-      {result.steps.map((s, i) => (
-        <div key={s.label} style={{ ...box, borderLeft: `4px solid ${STATUS_COLOR[s.status]}` }}>
-          <p style={{ ...small, color: STATUS_COLOR[s.status] }}>Step {i + 1}: {s.label}</p>
-          <p style={{ fontSize: "13px", lineHeight: 1.6, wordBreak: "break-word" }}>{s.detail}</p>
-        </div>
-      ))}
-
-      {last && (
-        <div style={box}>
-          <p style={small}>Measured counts for base a={last.a} ({last.shots} shots, period r={last.r ?? "not found"})</p>
-          {last.counts.map((c) => (
-            <div key={c.bits} style={{ display: "flex", alignItems: "center", gap: "8px", fontFamily: "monospace", fontSize: "11px" }}>
-              <span>{c.bits}</span>
-              <span style={{ height: "8px", width: `${(c.count / last.shots) * 100}%`, background: "var(--cyan)", borderRadius: "4px" }} />
-              <span style={{ color: "var(--text-muted)" }}>{c.count}</span>
+        {result.circuit && (
+          <figure style={{ margin: "16px 0 0" }}>
+            {/* The drawing is black on white, so it sits on its own white sheet. */}
+            <div className="circuit" style={{ background: "#fff", borderRadius: 10, padding: 12, maxHeight: 480, overflow: "auto" }}>
+              {!circuitReady && (
+                <p className="small" style={{ color: "#6e6e73", display: "flex", gap: 8, alignItems: "center" }}>
+                  <Loader2 size={14} className="spin" /> Drawing the circuit
+                </p>
+              )}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/attack/circuit?n=${result.circuit.n}&a=${result.circuit.a}`} alt="Order-finding circuit"
+                onLoad={() => setCircuitReady(true)} />
             </div>
-          ))}
-        </div>
-      )}
+            <figcaption className="faint" style={{ marginTop: 8 }}>
+              The circuit that ran, for N={result.circuit.n} and a={result.circuit.a}. P(...) boxes are the measurement-controlled phases.
+            </figcaption>
+          </figure>
+        )}
 
-      {result.circuit && (
-        <div style={{ padding: "14px", borderRadius: "10px", background: "#fff", color: "#0f172a", textAlign: "center" }}>
-          <p style={{ fontSize: "12px", fontWeight: 800, marginBottom: "8px" }}>
-            The circuit that ran: N={result.circuit.n}, a={result.circuit.a}. P(...) boxes are the measurement-controlled phases.
-          </p>
-          {!circuitReady && (
-            <p style={{ fontSize: "12px", color: "#64748b" }}>
-              <Loader2 size={14} style={{ animation: "spin 0.7s linear infinite", display: "inline" }} /> Drawing the circuit...
+        {last && (
+          <div style={{ marginTop: 16 }}>
+            <p className="faint" style={{ marginBottom: 8 }}>
+              Measured counts for base a={last.a} ({last.shots} shots, period r={last.r ?? "not found"})
             </p>
-          )}
-          <div style={{ maxHeight: "520px", overflow: "auto" }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/attack/circuit?n=${result.circuit.n}&a=${result.circuit.a}`} alt="Order-finding circuit"
-              onLoad={() => setCircuitReady(true)} style={{ maxWidth: "100%", margin: "0 auto" }} />
+            {last.counts.map((c) => (
+              <div key={c.bits} className="row mono" style={{ gap: 10, flexWrap: "nowrap" }}>
+                <span style={{ overflowWrap: "normal" }}>{c.bits}</span>
+                <span style={{ height: 6, width: `${(c.count / last.shots) * 100}%`, background: "var(--accent)", borderRadius: 3 }} />
+                <span style={{ color: "var(--text-3)" }}>{c.count}</span>
+              </div>
+            ))}
           </div>
-        </div>
-      )}
+        )}
+      </details>
 
       {result.note && (
-        <p style={{ fontSize: "12px", color: "var(--text-muted)", lineHeight: 1.5 }}>
+        <p className="faint">
           {result.note}
           {result.classical_check && ` Here trial division found ${result.classical_check.p} × ${result.classical_check.q} in ${result.classical_check.microseconds} µs.`}
         </p>
