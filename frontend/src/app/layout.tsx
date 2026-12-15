@@ -17,10 +17,10 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "QuantumShield — Post-Quantum Cryptography for UPI Payments",
   description:
-    "A live demonstration of CRYSTALS-Kyber-768 protecting UPI transactions from quantum computer attacks. Compare RSA-2048 vs Kyber-768 encryption, simulate Shor's Algorithm, and generate migration plans.",
+    "A live demonstration of ML-KEM-768 protecting UPI transactions from quantum computer attacks. Compare RSA-2048 vs ML-KEM-768 encryption, simulate Shor's Algorithm, and generate migration plans.",
   keywords: [
     "post-quantum cryptography",
-    "CRYSTALS-Kyber",
+    "ML-KEM",
     "RSA quantum attack",
     "Shor's algorithm",
     "UPI security",

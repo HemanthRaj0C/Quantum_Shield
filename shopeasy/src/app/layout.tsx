@@ -24,9 +24,6 @@ export default function RootLayout({
                 ShopEasy <span style={{ fontSize: "12px", background: "#e0e7ff", color: "#4338ca", padding: "2px 8px", borderRadius: "6px", marginLeft: "6px", fontWeight: 700 }}>Merchant Store</span>
               </span>
             </div>
-            <div style={{ fontSize: "13px", color: "#64748b", fontWeight: 600 }}>
-              Order Ref: <span style={{ color: "#0f172a", fontWeight: 700 }}>#SE-88219</span>
-            </div>
           </div>
         </header>
         {children}

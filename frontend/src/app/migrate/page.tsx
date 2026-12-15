@@ -8,26 +8,24 @@ import {
   Layers, Search, ShieldAlert, ShieldCheck, AlertTriangle, FileText,
   Terminal, Database, Power, RefreshCw, Lock, Unlock, Zap, Clock, Hash, Eye,
 } from "lucide-react";
+import { proxyUrl } from "@/lib/client";
+import type { VaultRecord } from "@/lib/types";
 
 /* ─── Types ──────────────────────────────────────────────────────────────── */
 interface ScanResult {
   algorithm: string;
-  risk_level: "HIGH" | "MEDIUM" | "LOW";
-  risk_color: "red" | "orange" | "green";
+  risk_level: "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN";
+  risk_color: "red" | "orange" | "green" | "grey";
   reason: string;
   recommended_replacement: string;
   action_required: boolean;
 }
-interface MigrationStep { step: number; title: string; description: string; status: string; }
+interface MigrationStep { step: number; title: string; description: string; }
 interface MigrationResponse { current_algorithm: string; scan_result: ScanResult; steps: MigrationStep[]; generated_at: string; }
-interface VaultRecord {
-  id: string; timestamp: string; merchant?: string; amount?: number; method?: string;
-  payment_summary?: string; mode: string; status: "PROTECTED" | "EXPOSED"; tx_hash: string;
-  raw_payload?: { method?: string; amount?: number; rsa_encrypted_key?: string; xor_encrypted_payload?: string; rsa_config?: { N?: number; p?: number; q?: number; e?: number; }; };
-}
 interface ProxyStatus { service: string; port: number; mode: string; pqc_active: boolean; harvested_count: number; active_since: string; }
 
-const ALGORITHMS = ["RSA-2048","RSA-4096","ECDSA-P256","ECDH-P256","AES-128","AES-256","SHA-1","CRYSTALS-Kyber-768"];
+const ALGORITHMS = ["RSA-2048","RSA-4096","ECDSA-P256","ECDH-P256","AES-128","AES-256","SHA-1","ML-KEM-768"];
+const RISK_TINT = { red: "rgba(239,68,68,", orange: "rgba(249,115,22,", green: "rgba(34,197,94,", grey: "rgba(148,163,184," };
 type Tab = "vault" | "proxy" | "audit";
 
 /* ─── Tab: Harvest Vault ─────────────────────────────────────────────────── */
@@ -40,7 +38,7 @@ function HarvestVaultTab() {
   async function fetchVault() {
     setLoading(true);
     try {
-      const res = await fetch("http://localhost:8443/api/proxy/vault");
+      const res = await fetch(`${proxyUrl()}/api/proxy/vault`);
       if (res.ok) { const data = await res.json(); setVault(data.vault || []); }
     } catch { /* proxy may be starting */ }
     finally { setLoading(false); }
@@ -48,11 +46,12 @@ function HarvestVaultTab() {
 
   async function clearVault() {
     setClearing(true);
-    try { await fetch("http://localhost:8443/api/proxy/vault/clear", { method: "POST" }); setVault([]); }
+    try { await fetch(`${proxyUrl()}/api/proxy/vault/clear`, { method: "POST" }); setVault([]); }
     catch { /* ignore */ }
     finally { setClearing(false); }
   }
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchVault(); }, []);
 
   return (
@@ -60,7 +59,7 @@ function HarvestVaultTab() {
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"24px", flexWrap:"wrap", gap:"12px" }}>
         <div>
           <h2 style={{ fontSize:"20px", fontWeight:800, marginBottom:"4px" }}>Intercepted Transaction Vault</h2>
-          <p style={{ fontSize:"13px", color:"var(--text-muted)" }}>Every payment flowing through the proxy on port <code style={{ color:"var(--cyan)" }}>8443</code> is logged here.</p>
+          <p style={{ fontSize:"13px", color:"var(--text-muted)" }}>Every payment flowing through the proxy on port <code style={{ color:"var(--cyan)" }}>8443</code> is logged here, exactly as it crossed the network.</p>
         </div>
         <div style={{ display:"flex", gap:"10px" }}>
           <button onClick={fetchVault} disabled={loading} suppressHydrationWarning className="btn-outline" style={{ padding:"8px 16px", fontSize:"13px" }}>
@@ -108,7 +107,7 @@ function HarvestVaultTab() {
                         </span>
                       </div>
                       <p style={{ fontSize:"12px", color:"var(--text-muted)" }}>
-                        {tx.timestamp} · {tx.merchant || "ShopEasy Store"} · {(tx.method || tx.raw_payload?.method || "card").toString().toUpperCase()} · ₹{tx.amount ?? tx.raw_payload?.amount ?? 2999}
+                        {tx.timestamp} · {tx.wire_bytes} bytes captured · {tx.delivered ? "accepted by the shop" : "not delivered"}
                       </p>
                     </div>
                   </div>
@@ -125,15 +124,15 @@ function HarvestVaultTab() {
                       <p style={{ fontFamily:"monospace", fontSize:"11px", color:"var(--text-secondary)", wordBreak:"break-all" as const }}>{tx.tx_hash}</p>
                     </div>
                     <div style={{ padding:"12px", borderRadius:"8px", background:"rgba(0,0,0,0.4)" }}>
-                      <p style={{ fontSize:"10px", fontWeight:700, color:"var(--text-muted)", textTransform:"uppercase" as const, marginBottom:"4px" }}>RSA Ciphertext (k^e mod N)</p>
-                      <p style={{ fontFamily:"monospace", fontSize:"11px", color: isExposed ? "#ef4444" : "#22c55e", wordBreak:"break-all" as const }}>
-                        {tx.raw_payload?.rsa_encrypted_key ? `c = ${tx.raw_payload.rsa_encrypted_key} (N=${tx.raw_payload?.rsa_config?.N})` : "—"}
+                      <p style={{ fontSize:"10px", fontWeight:700, color:"var(--text-muted)", textTransform:"uppercase" as const, marginBottom:"4px" }}>Key wrapping</p>
+                      <p style={{ fontFamily:"monospace", fontSize:"11px", color: isExposed ? "#ef4444" : "#22c55e" }}>
+                        {tx.wire.rsa ? `Toy RSA, N=${tx.wire.rsa.n}, e=${tx.wire.rsa.e}` : `ML-KEM-768, ${(tx.wire.kem?.ct.length ?? 0) / 2}-byte ciphertext`}
                       </p>
                     </div>
                     <div style={{ padding:"12px", borderRadius:"8px", background:"rgba(0,0,0,0.4)", gridColumn:"1/-1" }}>
-                      <p style={{ fontSize:"10px", fontWeight:700, color:"var(--text-muted)", textTransform:"uppercase" as const, marginBottom:"4px" }}>XOR-Encrypted Payload (first 64 bytes)</p>
+                      <p style={{ fontSize:"10px", fontWeight:700, color:"var(--text-muted)", textTransform:"uppercase" as const, marginBottom:"4px" }}>AES-256-GCM ciphertext (first 64 bytes)</p>
                       <p style={{ fontFamily:"monospace", fontSize:"11px", color:"var(--text-secondary)", wordBreak:"break-all" as const }}>
-                        {tx.raw_payload?.xor_encrypted_payload?.slice(0, 128) ?? "—"}...
+                        {tx.wire.ciphertext.slice(0, 128)}...
                       </p>
                     </div>
                   </div>
@@ -157,7 +156,7 @@ function ProxyControlTab() {
   async function fetchStatus() {
     setLoading(true);
     try {
-      const res = await fetch("http://localhost:8443/api/proxy/status");
+      const res = await fetch(`${proxyUrl()}/api/proxy/status`);
       if (res.ok) setStatus(await res.json());
       else setStatus(null);
     } catch { setStatus(null); }
@@ -167,7 +166,7 @@ function ProxyControlTab() {
   async function toggleMode(newMode: "RSA_ONLY" | "KYBER_PQC") {
     setToggling(true);
     try {
-      const res = await fetch("http://localhost:8443/api/proxy/activate", {
+      const res = await fetch(`${proxyUrl()}/api/proxy/activate`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: newMode }),
       });
@@ -180,6 +179,7 @@ function ProxyControlTab() {
     finally { setToggling(false); }
   }
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchStatus(); }, []);
 
   const isKyber = status?.pqc_active;
@@ -189,7 +189,7 @@ function ProxyControlTab() {
       <div style={{ marginBottom:"24px" }}>
         <h2 style={{ fontSize:"20px", fontWeight:800, marginBottom:"4px" }}>Live Proxy Mode Controller</h2>
         <p style={{ fontSize:"13px", color:"var(--text-muted)" }}>
-          Toggle QuantumShield Reverse Proxy between classical RSA (vulnerable) and Kyber-768 PQC (quantum-safe) in real time.
+          Toggle QuantumShield Reverse Proxy between classical RSA (vulnerable) and ML-KEM-768 PQC (quantum-safe) in real time.
         </p>
       </div>
 
@@ -220,7 +220,7 @@ function ProxyControlTab() {
               {isKyber ? "QUANTUM-SAFE MODE" : "VULNERABLE MODE"}
             </h2>
             <p style={{ fontSize:"15px", color:"var(--text-secondary)", marginBottom:"6px" }}>
-              {isKyber ? "Proxy wrapping all transactions with CRYSTALS-Kyber-768 KEM envelope" : "Proxy logging RSA-2048 ciphertext — exposed to Shor's Algorithm"}
+              {isKyber ? "Proxy wrapping all transactions with ML-KEM-768 KEM envelope" : "Forwarding toy-RSA payments unchanged: what is captured can be broken with Shor's"}
             </p>
             <p style={{ fontSize:"12px", color:"var(--text-muted)" }}>Active since: {status.active_since} · {status.harvested_count} transactions harvested</p>
           </div>
@@ -228,8 +228,8 @@ function ProxyControlTab() {
           {/* Toggle buttons */}
           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"16px" }}>
             {[
-              { mode:"RSA_ONLY" as const, icon:<Unlock size={28} />, label:"RSA-2048 Only", sub:"Classical RSA — Vulnerable to Shor's", color:"#ef4444", active:!isKyber },
-              { mode:"KYBER_PQC" as const, icon: toggling ? <Loader2 size={28} style={{ animation:"spin 0.7s linear infinite" }} /> : <Lock size={28} />, label:"CRYSTALS-Kyber-768", sub:"Post-Quantum Safe — NIST FIPS 203", color:"#22c55e", active:Boolean(isKyber) },
+              { mode:"RSA_ONLY" as const, icon:<Unlock size={28} />, label:"Toy RSA Only", sub:"Classical RSA — Vulnerable to Shor's", color:"#ef4444", active:!isKyber },
+              { mode:"KYBER_PQC" as const, icon: toggling ? <Loader2 size={28} style={{ animation:"spin 0.7s linear infinite" }} /> : <Lock size={28} />, label:"ML-KEM-768", sub:"Post-Quantum Safe — NIST FIPS 203", color:"#22c55e", active:Boolean(isKyber) },
             ].map(({ mode, icon, label, sub, color, active }) => (
               <button key={mode} onClick={() => toggleMode(mode)} disabled={toggling || active} suppressHydrationWarning
                 style={{ padding:"20px", borderRadius:"14px", cursor: active ? "default" : "pointer",
@@ -282,7 +282,7 @@ function AlgorithmAuditTab() {
   const [downloading, setDownloading]   = useState(false);
   const [plan, setPlan]                 = useState<MigrationResponse | null>(null);
   const [error, setError]               = useState<string | null>(null);
-  const [codeLang, setCodeLang]         = useState<"python" | "node">("python");
+  const [codeLang, setCodeLang]         = useState<"pip" | "npx" | "cloud">("pip");
 
   async function auditAndMigrate(algoName: string) {
     if (!algoName) return;
@@ -295,6 +295,7 @@ function AlgorithmAuditTab() {
     finally { setLoading(false); }
   }
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { auditAndMigrate(selectedAlgo); }, [selectedAlgo]);
 
   async function handleDownloadPDF() {
@@ -315,12 +316,14 @@ function AlgorithmAuditTab() {
   const getRiskIcon = (level: string) => {
     if (level === "HIGH")   return <ShieldAlert size={28} color="#ef4444" />;
     if (level === "MEDIUM") return <AlertTriangle size={28} color="#f97316" />;
-    return <ShieldCheck size={28} color="#22c55e" />;
+    if (level === "LOW") return <ShieldCheck size={28} color="#22c55e" />;
+    return <AlertTriangle size={28} color="#94a3b8" />;
   };
   const getRiskBadge = (level: string) => {
     if (level === "HIGH")   return <span className="badge badge-red"><ShieldAlert size={12} /> HIGH QUANTUM RISK</span>;
     if (level === "MEDIUM") return <span className="badge badge-orange"><AlertTriangle size={12} /> MEDIUM RISK</span>;
-    return <span className="badge badge-green"><ShieldCheck size={12} /> QUANTUM SAFE</span>;
+    if (level === "LOW") return <span className="badge badge-green"><ShieldCheck size={12} /> LOW RISK</span>;
+    return <span className="badge" style={{ color:"#94a3b8", border:"1px solid rgba(148,163,184,0.4)" }}><AlertTriangle size={12} /> UNKNOWN: REVIEW BY HAND</span>;
   };
 
   return (
@@ -372,8 +375,8 @@ function AlgorithmAuditTab() {
       {plan && !loading && (
         <div style={{ display:"flex", flexDirection:"column", gap:"28px" }}>
           <div className="glass" style={{ padding:"32px",
-            border:`1px solid ${plan.scan_result.risk_color === "red" ? "rgba(239,68,68,0.3)" : plan.scan_result.risk_color === "orange" ? "rgba(249,115,22,0.3)" : "rgba(34,197,94,0.3)"}`,
-            background: plan.scan_result.risk_color === "red" ? "rgba(239,68,68,0.04)" : plan.scan_result.risk_color === "orange" ? "rgba(249,115,22,0.04)" : "rgba(34,197,94,0.04)" }}>
+            border:`1px solid ${RISK_TINT[plan.scan_result.risk_color]}0.3)`,
+            background:`${RISK_TINT[plan.scan_result.risk_color]}0.04)` }}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:"20px" }}>
               <div style={{ display:"flex", alignItems:"center", gap:"14px" }}>
                 {getRiskIcon(plan.scan_result.risk_level)}
@@ -396,6 +399,18 @@ function AlgorithmAuditTab() {
             </div>
           </div>
 
+          <div className="glass" style={{ padding:"28px" }}>
+            <h3 style={{ fontSize:"16px", fontWeight:700, marginBottom:"14px" }}>Migration plan</h3>
+            <ol style={{ listStyle:"none", padding:0, margin:0, display:"flex", flexDirection:"column", gap:"12px" }}>
+              {plan.steps.map((s) => (
+                <li key={s.step}>
+                  <p style={{ fontSize:"13px", fontWeight:700, color:"var(--cyan)" }}>Step {s.step}: {s.title}</p>
+                  <p style={{ fontSize:"13px", color:"var(--text-secondary)", lineHeight:"1.6" }}>{s.description}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+
           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"28px", alignItems:"stretch" }}>
             <div className="glass" style={{ padding:"28px", display:"flex", flexDirection:"column", justifyContent:"space-between" }}>
               <div>
@@ -406,52 +421,52 @@ function AlgorithmAuditTab() {
                   </div>
                   <div style={{ display:"flex", gap:"6px" }}>
                     {(["pip", "npx", "cloud"] as const).map((lang) => (
-                      <button key={lang} onClick={() => setCodeLang(lang as any)}
+                      <button key={lang} onClick={() => setCodeLang(lang)}
                         style={{ padding:"4px 10px", borderRadius:"6px", fontSize:"12px", fontWeight:600, cursor:"pointer",
-                          border:`1px solid ${codeLang === (lang as any) ? "var(--cyan)" : "var(--border)"}`,
-                          background: codeLang === (lang as any) ? "var(--cyan-glow)" : "transparent",
-                          color: codeLang === (lang as any) ? "var(--cyan)" : "var(--text-muted)" }}>
-                        {lang === "pip" ? "pip (PyPI)" : lang === "npx" ? "npx (npm)" : "Cloud Edge"}
+                          border:`1px solid ${codeLang === (lang) ? "var(--cyan)" : "var(--border)"}`,
+                          background: codeLang === (lang) ? "var(--cyan-glow)" : "transparent",
+                          color: codeLang === (lang) ? "var(--cyan)" : "var(--text-muted)" }}>
+                        {lang === "pip" ? "pip (local)" : lang === "npx" ? "npm (local)" : "Cloud Edge"}
                       </button>
                     ))}
                   </div>
                 </div>
 
-                {codeLang === ("pip" as any) || codeLang === "python" ? (
+                {codeLang === "pip" ? (
                   <div>
-                    <p style={{ fontSize:"12px", color:"var(--text-secondary)", marginBottom:"10px" }}>Run zero-code-change Post-Quantum proxy via Python PyPI package:</p>
+                    <p style={{ fontSize:"12px", color:"var(--text-secondary)", marginBottom:"10px" }}>Python proxy, run from this repository:</p>
                     <div style={{ fontFamily:"monospace", fontSize:"11.5px", background:"rgba(0,0,0,0.5)", borderRadius:"10px", padding:"14px 16px", border:"1px solid var(--border)", lineHeight:"1.8", overflowX:"auto" }}>
                       <div style={{ color:"var(--cyan)", marginBottom:"4px" }}># Install QuantumShield Reverse Proxy CLI</div>
-                      <div style={{ color:"#f8fafc", marginBottom:"10px" }}>pip install quantumshield-proxy</div>
+                      <div style={{ color:"#f8fafc", marginBottom:"10px" }}>pip install ./backend</div>
                       <div style={{ color:"#22c55e", marginBottom:"4px" }}># Run proxy in front of your web app (ML-KEM-768 PQC Mode)</div>
                       <div style={{ color:"#f8fafc" }}>quantumshield-proxy \</div>
                       <div style={{ color:"#f8fafc", paddingLeft:"12px" }}>--upstream http://localhost:3001 \</div>
                       <div style={{ color:"#f8fafc", paddingLeft:"12px" }}>--port 8443 --mode KYBER_PQC</div>
                     </div>
                   </div>
-                ) : codeLang === ("npx" as any) || codeLang === "node" ? (
+                ) : codeLang === "npx" ? (
                   <div>
-                    <p style={{ fontSize:"12px", color:"var(--text-secondary)", marginBottom:"10px" }}>Execute instantly via Node.js npm runner (pure JS ML-KEM-768):</p>
+                    <p style={{ fontSize:"12px", color:"var(--text-secondary)", marginBottom:"10px" }}>Node.js proxy, run from this repository (pure JS ML-KEM-768):</p>
                     <div style={{ fontFamily:"monospace", fontSize:"11.5px", background:"rgba(0,0,0,0.5)", borderRadius:"10px", padding:"14px 16px", border:"1px solid var(--border)", lineHeight:"1.8", overflowX:"auto" }}>
-                      <div style={{ color:"var(--cyan)", marginBottom:"4px" }}>// Execute without installing (npx CLI tool)</div>
-                      <div style={{ color:"#f8fafc", marginBottom:"10px" }}>npx quantumshield-proxy</div>
-                      <div style={{ color:"#22c55e", marginBottom:"4px" }}>// Run with custom port and target app flags</div>
-                      <div style={{ color:"#f8fafc" }}>npx quantumshield-proxy \</div>
+                      <div style={{ color:"var(--cyan)", marginBottom:"4px" }}># Install the local package</div>
+                      <div style={{ color:"#f8fafc", marginBottom:"10px" }}>cd npm-proxy && npm install</div>
+                      <div style={{ color:"#22c55e", marginBottom:"4px" }}># Run with custom port and target app flags</div>
+                      <div style={{ color:"#f8fafc" }}>node bin/cli.js \</div>
                       <div style={{ color:"#f8fafc", paddingLeft:"12px" }}>--upstream http://localhost:3001 --port 8443</div>
                     </div>
                   </div>
                 ) : (
                   <div>
                     <div style={{ display:"flex", alignItems:"center", gap:"8px", marginBottom:"8px" }}>
-                      <p style={{ fontSize:"12px", color:"var(--text-secondary)", margin:0 }}>Cloudflare-Style Managed PQC Edge SaaS Gateway:</p>
+                      <p style={{ fontSize:"12px", color:"var(--text-secondary)", margin:0 }}>Idea for later, a hosted gateway (not built):</p>
                       <span style={{ fontSize:"10px", padding:"2px 8px", borderRadius:"4px", background:"rgba(234,179,8,0.15)", color:"#eab308", border:"1px solid rgba(234,179,8,0.3)", fontWeight:800 }}>
-                        SOON (v2.0)
+                        NOT BUILT
                       </span>
                     </div>
                     <div style={{ fontFamily:"monospace", fontSize:"11.5px", background:"rgba(0,0,0,0.5)", borderRadius:"10px", padding:"14px 16px", border:"1px solid rgba(234,179,8,0.3)", lineHeight:"1.8", overflowX:"auto" }}>
-                      <div style={{ color:"#eab308", marginBottom:"4px" }}>// Point your domain DNS CNAME to QuantumShield Cloud Edge</div>
+                      <div style={{ color:"#eab308", marginBottom:"4px" }}># Point your domain DNS CNAME to QuantumShield Cloud Edge</div>
                       <div style={{ color:"#f8fafc", marginBottom:"8px" }}>checkout.myshop.com CNAME proxy.quantumshield.io</div>
-                      <div style={{ color:"var(--text-muted)", fontSize:"11px" }}>Zero infrastructure to run — Managed ML-KEM-768 edge routing, automatic SSL &amp; DDoS protection.</div>
+                      <div style={{ color:"var(--text-muted)", fontSize:"11px" }}>This domain and service do not exist yet.</div>
                     </div>
                   </div>
                 )}
@@ -462,7 +477,7 @@ function AlgorithmAuditTab() {
               <FileText size={36} color="var(--cyan)" style={{ marginBottom:"14px", opacity:0.9 }} />
               <h3 style={{ fontSize:"18px", fontWeight:700, marginBottom:"8px" }}>Export Compliance Report</h3>
               <p style={{ fontSize:"13px", color:"var(--text-secondary)", marginBottom:"24px", maxWidth:"340px", lineHeight:"1.6" }}>
-                Generate official PDF audit report: vulnerability assessment, replacement rationale, and implementation timeline.
+                Generate a PDF report: vulnerability assessment, replacement rationale, and roll-out steps.
               </p>
               <button onClick={handleDownloadPDF} disabled={downloading || loading} suppressHydrationWarning className="btn-primary" style={{ width:"100%", justifyContent:"center", padding:"14px 24px", fontSize:"14px" }}>
                 {downloading ? <><Loader2 size={16} style={{ animation:"spin 0.7s linear infinite" }} /> Generating PDF...</> : <><Download size={16} /> Download PDF Audit Report</>}
@@ -481,7 +496,7 @@ function MigrationHubContent() {
 
   const tabs = [
     { id:"vault" as Tab,  label:"Harvest Vault",   icon:<Database size={16} />, description:"Intercepted transactions" },
-    { id:"proxy" as Tab,  label:"Proxy Control",   icon:<Power size={16} />,    description:"RSA ↔ Kyber-768 toggle" },
+    { id:"proxy" as Tab,  label:"Proxy Control",   icon:<Power size={16} />,    description:"RSA ↔ ML-KEM-768 toggle" },
     { id:"audit" as Tab,  label:"Algorithm Audit", icon:<Shield size={16} />,   description:"Crypto scan & migration" },
   ];
 

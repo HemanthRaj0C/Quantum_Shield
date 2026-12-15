@@ -28,7 +28,7 @@ interface AlgoBenchmark {
   algorithm: string;
   key_gen_time_ms: number;
   public_key_size_bytes: number;
-  quantum_security_bits: number;
+  nist_category?: number;
   quantum_resistant: boolean;
   nist_standard?: string;
   encryption?: MetricStats;
@@ -45,14 +45,9 @@ interface BenchmarkResponse {
   chart_data: Array<{
     metric: string;
     "RSA-2048": number;
-    "CRYSTALS-Kyber-768": number;
+    "ML-KEM-768": number;
   }>;
-  summary: {
-    key_gen_winner: string;
-    encryption_winner: string;
-    decryption_winner: string;
-    overall_verdict: string;
-  };
+  comparison: Record<"key_gen" | "encryption" | "decryption", { winner: string; times: number | null }>;
 }
 
 const SAMPLE_SIZES = [
@@ -61,6 +56,8 @@ const SAMPLE_SIZES = [
   { n: 100, label: "Standard" },
   { n: 500, label: "Thorough" },
 ];
+
+const describe = (c: { winner: string; times: number | null }) => (c.times ? `${c.winner}, ${c.times}×` : c.winner);
 
 export default function BenchmarkPage() {
   const [sampleSize, setSampleSize] = useState<number>(100);
@@ -106,11 +103,11 @@ export default function BenchmarkPage() {
           <BarChart3 size={12} /> Performance & Security Benchmark Engine
         </div>
         <h1 style={{ fontSize: "clamp(28px, 4vw, 44px)", marginBottom: "12px" }}>
-          RSA-2048 vs CRYSTALS-Kyber-768 Benchmark
+          RSA-2048 vs ML-KEM-768 Benchmark
         </h1>
         <p style={{ color: "var(--text-secondary)", fontSize: "16px", maxWidth: "680px", lineHeight: "1.6" }}>
           Run synthetic UPI workloads through both cryptographic suites.
-          Measures key generation latency, encryption throughput, decapsulation timing variance, and quantum security margins.
+          Measures key generation latency, encryption throughput, and timing variance, measured on this machine.
         </p>
 
         {/* Controls */}
@@ -194,13 +191,13 @@ export default function BenchmarkPage() {
               <div className="glass" style={{ padding: "20px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "8px" }}>
                   <Clock size={18} color="#06b6d4" />
-                  <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>KEY GEN RATIO</span>
+                  <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>KEY GENERATION: {data.comparison.key_gen.winner}</span>
                 </div>
                 <div style={{ fontSize: "28px", fontWeight: 800, color: "#22c55e" }}>
-                  {(data.rsa.key_gen_time_ms / Math.max(data.kyber.key_gen_time_ms, 0.001)).toFixed(1)}× Faster
+                  {data.comparison.key_gen.times}× faster
                 </div>
                 <p style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                  Kyber ({data.kyber.key_gen_time_ms.toFixed(2)}ms) vs RSA ({data.rsa.key_gen_time_ms.toFixed(2)}ms)
+                  ML-KEM ({data.kyber.key_gen_time_ms.toFixed(2)}ms) vs RSA ({data.rsa.key_gen_time_ms.toFixed(2)}ms)
                 </p>
               </div>
 
@@ -213,7 +210,7 @@ export default function BenchmarkPage() {
                   {data.kyber.encapsulation?.throughput_per_sec.toLocaleString() || "N/A"} <span style={{ fontSize: "14px", fontWeight: 600 }}>ops/s</span>
                 </div>
                 <p style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                  Kyber-768 Encapsulation Throughput
+                  ML-KEM-768 Encapsulation Throughput
                 </p>
               </div>
 
@@ -226,20 +223,20 @@ export default function BenchmarkPage() {
                   {data.kyber.public_key_size_bytes} B
                 </div>
                 <p style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                  RSA: {data.rsa.public_key_size_bytes}B (Kyber is {(data.kyber.public_key_size_bytes / data.rsa.public_key_size_bytes).toFixed(1)}× larger)
+                  RSA: {data.rsa.public_key_size_bytes}B (ML-KEM is {(data.kyber.public_key_size_bytes / data.rsa.public_key_size_bytes).toFixed(1)}× larger)
                 </p>
               </div>
 
               <div className="glass" style={{ padding: "20px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "8px" }}>
                   <Shield size={18} color="#22c55e" />
-                  <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>QUANTUM SECURITY</span>
+                  <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>NIST CATEGORY</span>
                 </div>
                 <div style={{ fontSize: "28px", fontWeight: 800, color: "#22c55e" }}>
-                  184 Bits
+                  Level {data.kyber.nist_category}
                 </div>
                 <p style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                  NIST FIPS 203 Approved (RSA: 0 bits / Broken)
+                  ML-KEM-768 (FIPS 203). RSA-2048 is not safe against a large quantum computer.
                 </p>
               </div>
             </div>
@@ -249,25 +246,30 @@ export default function BenchmarkPage() {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px" }}>
                 <div>
                   <h3 style={{ fontSize: "18px", fontWeight: 700 }}>Performance & Security Metrics</h3>
-                  <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>Side-by-side comparative analysis ({data.sample_size} runs)</p>
+                  <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>Side-by-side comparative analysis ({data.rsa.encryption?.sample_size} runs, key generation measured separately)</p>
                 </div>
                 <span className="badge badge-cyan">Live API Benchmark</span>
               </div>
 
-              <div style={{ width: "100%", height: "320px" }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.chart_data} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                    <XAxis dataKey="metric" stroke="var(--text-secondary)" tick={{ fontSize: 12 }} />
-                    <YAxis stroke="var(--text-secondary)" tick={{ fontSize: 12 }} />
-                    <Tooltip
-                      contentStyle={{ background: "#0f1629", borderColor: "rgba(6,182,212,0.3)", borderRadius: "8px", color: "#fff" }}
-                    />
-                    <Legend wrapperStyle={{ paddingTop: "10px" }} />
-                    <Bar dataKey="RSA-2048" fill="#ef4444" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="CRYSTALS-Kyber-768" fill="#22c55e" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "16px" }}>
+                {data.chart_data.map((row) => (
+                  <div key={row.metric}>
+                    <p style={{ fontSize: "12px", fontWeight: 700, textAlign: "center", marginBottom: "6px" }}>{row.metric}</p>
+                    <div style={{ width: "100%", height: "260px" }}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={[row]} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                          <XAxis dataKey="metric" tick={false} stroke="var(--text-secondary)" />
+                          <YAxis stroke="var(--text-secondary)" tick={{ fontSize: 11 }} />
+                          <Tooltip contentStyle={{ background: "#0f1629", borderColor: "rgba(6,182,212,0.3)", borderRadius: "8px", color: "#fff" }} />
+                          <Legend />
+                          <Bar dataKey="RSA-2048" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="ML-KEM-768" fill="#22c55e" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -318,10 +320,10 @@ export default function BenchmarkPage() {
                         <td style={{ padding: "12px 16px", color: "var(--cyan)" }}>{data.rsa.decryption.throughput_per_sec} ops/s</td>
                       </tr>
                     )}
-                    {/* Kyber Encap */}
+                    {/* ML-KEM encapsulate */}
                     {data.kyber.encapsulation && (
                       <tr style={{ borderBottom: "1px solid rgba(255,255,255,0.05)", background: "rgba(34,197,94,0.03)" }}>
-                        <td style={{ padding: "12px 16px", fontWeight: 600, color: "#22c55e" }}>Kyber-768 Encapsulate</td>
+                        <td style={{ padding: "12px 16px", fontWeight: 600, color: "#22c55e" }}>ML-KEM-768 Encapsulate</td>
                         <td style={{ padding: "12px 16px" }}>{data.kyber.encapsulation.mean} ms</td>
                         <td style={{ padding: "12px 16px" }}>{data.kyber.encapsulation.median} ms</td>
                         <td style={{ padding: "12px 16px" }}>{data.kyber.encapsulation.min} / {data.kyber.encapsulation.max}</td>
@@ -331,10 +333,10 @@ export default function BenchmarkPage() {
                         <td style={{ padding: "12px 16px", color: "#22c55e", fontWeight: 700 }}>{data.kyber.encapsulation.throughput_per_sec} ops/s</td>
                       </tr>
                     )}
-                    {/* Kyber Decap */}
+                    {/* ML-KEM decapsulate */}
                     {data.kyber.decapsulation && (
                       <tr style={{ background: "rgba(34,197,94,0.03)" }}>
-                        <td style={{ padding: "12px 16px", fontWeight: 600, color: "#22c55e" }}>Kyber-768 Decapsulate</td>
+                        <td style={{ padding: "12px 16px", fontWeight: 600, color: "#22c55e" }}>ML-KEM-768 Decapsulate</td>
                         <td style={{ padding: "12px 16px" }}>{data.kyber.decapsulation.mean} ms</td>
                         <td style={{ padding: "12px 16px" }}>{data.kyber.decapsulation.median} ms</td>
                         <td style={{ padding: "12px 16px" }}>{data.kyber.decapsulation.min} / {data.kyber.decapsulation.max}</td>
@@ -356,10 +358,11 @@ export default function BenchmarkPage() {
               </div>
               <div>
                 <h4 style={{ fontSize: "16px", fontWeight: 700, color: "#22c55e", marginBottom: "4px" }}>
-                  VERDICT: Kyber-768 provides superior performance and complete quantum immunity
+                  Measured in this run
                 </h4>
                 <p style={{ fontSize: "13px", color: "var(--text-secondary)", lineHeight: "1.5" }}>
-                  Key generation is 40× faster than RSA-2048. Although public key size increases from 294B to 1184B (+890 bytes), this network overhead is negligible for modern UPI transaction payloads while providing 184 bits of NIST FIPS 203 quantum security.
+                  Key generation: {data.comparison.key_gen.winner} was {data.comparison.key_gen.times}× faster. Encrypt: {describe(data.comparison.encryption)}.
+                  Decrypt: {describe(data.comparison.decryption)}. The cost is size: the public key grows from {data.rsa.public_key_size_bytes} to {data.kyber.public_key_size_bytes} bytes.
                 </p>
               </div>
             </div>

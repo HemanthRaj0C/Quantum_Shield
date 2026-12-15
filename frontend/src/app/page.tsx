@@ -19,10 +19,10 @@ import {
 
 /* ─── Static Data ───────────────────────────────────────────────────────── */
 const stats = [
-  { label: "Transactions Analyzed",   value: "1,000",    unit: "UPI/NEFT/IMPS",   color: "#06b6d4" },
-  { label: "Kyber Key Gen Speed",      value: "40×",      unit: "faster than RSA", color: "#22c55e" },
-  { label: "Quantum Security",         value: "184",      unit: "bits (Kyber-768)",color: "#a855f7" },
-  { label: "RSA Quantum Security",     value: "0",        unit: "bits — BROKEN",   color: "#ef4444" },
+  { label: "Qubits used to factor the demo key", value: "9",     unit: "simulated",        color: "#06b6d4" },
+  { label: "ML-KEM-768 public key",             value: "1184",  unit: "bytes",            color: "#22c55e" },
+  { label: "NIST security category",            value: "3",     unit: "ML-KEM-768",       color: "#a855f7" },
+  { label: "RSA-2048 disallowed after",         value: "2035",  unit: "NIST IR 8547",     color: "#ef4444" },
 ];
 
 const features = [
@@ -30,7 +30,7 @@ const features = [
     icon: Lock,
     title: "Payment Gateway",
     description:
-      "Simulate a live UPI transaction encrypted with RSA-2048, Kyber-768, or hybrid mode. Intercept and analyze ciphertext on the wire.",
+      "Send a synthetic payment encrypted with a tiny RSA key, ML-KEM-768 or both, then capture and attack the bytes.",
     href: "/gateway",
     badge: "Core Gateway",
     badgeColor: "#06b6d4",
@@ -41,7 +41,7 @@ const features = [
     title: "Live Interceptor (QR Flow)",
     description:
       "Two-device live demonstration: scan QR code with a mobile phone, send payment, and watch the laptop dashboard intercept and crack it live.",
-    href: "/live",
+    href: "/gateway",
     badge: "Showstopper",
     badgeColor: "#22c55e",
     delay: "fade-up-2",
@@ -50,7 +50,7 @@ const features = [
     icon: Zap,
     title: "Attack Visualizer",
     description:
-      "Step-by-step execution of Shor's Algorithm against RSA and Kyber. Inspect the actual 8-qubit Qiskit quantum circuit diagram.",
+      "Run Shor's algorithm in Qiskit on a captured payment with a tiny key, and see the circuit that ran.",
     href: "/attack",
     badge: "Quantum Attack",
     badgeColor: "#ef4444",
@@ -60,7 +60,7 @@ const features = [
     icon: BarChart3,
     title: "Benchmark Dashboard",
     description:
-      "Run 1,000 transactions through both algorithms. Interactive charts comparing key generation time, throughput, and P95 latency variance.",
+      "Time RSA-2048 against ML-KEM-768 on this machine. Interactive charts comparing key generation time, throughput, and P95 latency variance.",
     href: "/benchmark",
     badge: "Performance",
     badgeColor: "#a855f7",
@@ -70,7 +70,7 @@ const features = [
     icon: Activity,
     title: "Unified Migration Hub",
     description:
-      "Audit any cryptographic algorithm, view the 5-phase NIST migration roadmap, inspect 1-line Drop-in SDK code diffs, and export PDF compliance reports.",
+      "Audit any cryptographic algorithm, view a 5-step migration plan, control the proxy, and export PDF compliance reports.",
     href: "/migrate",
     badge: "Migration & Audit",
     badgeColor: "#f97316",
@@ -80,7 +80,7 @@ const features = [
     icon: FileText,
     title: "PDF Audit Report",
     description:
-      "Generate an executive compliance report containing vulnerability assessment, risk level, replacement rationale, and implementation timeline.",
+      "Generate an executive compliance report containing vulnerability assessment, risk level, replacement rationale, and roll-out steps.",
     href: "/migrate",
     badge: "Compliance",
     badgeColor: "#94a3b8",
@@ -111,13 +111,13 @@ const timeline = [
     status: "done",
   },
   {
-    year: "2030–35",
-    event: "Estimated emergence of Cryptographically Relevant Quantum Computers (CRQC)",
+    year: "2030-35",
+    event: "NIST deprecates RSA-2048 after 2030 and disallows it after 2035; when a capable quantum computer will exist is unknown",
     status: "future",
   },
   {
     year: "Post-CRQC",
-    event: "RSA-2048 broken — pre-migration harvested data retroactively readable",
+    event: "If such a computer is built, RSA-protected data recorded earlier becomes readable",
     status: "danger",
   },
 ];
@@ -199,7 +199,7 @@ export default function Home() {
               margin: "0 auto 40px",
             }}
           >
-            QuantumShield demonstrates how CRYSTALS-Kyber-768 protects financial transactions from Shor&apos;s Algorithm and provides financial institutions with a seamless migration layer.
+            QuantumShield demonstrates how ML-KEM-768 protects financial transactions from Shor&apos;s Algorithm and provides financial institutions with a migration layer.
           </p>
 
           <div
@@ -211,7 +211,7 @@ export default function Home() {
               flexWrap: "wrap",
             }}
           >
-            <Link href="/live" className="btn-primary">
+            <Link href="/gateway" className="btn-primary">
               Launch Live QR Demo
               <ArrowRight size={18} />
             </Link>
@@ -316,7 +316,7 @@ export default function Home() {
                   marginBottom: "24px",
                 }}
               >
-                Adversaries are actively storing encrypted financial traffic today to decrypt retroactively once quantum hardware matures. Migration must occur prior to quantum readiness.
+                An adversary can record encrypted traffic today and decrypt it later if quantum hardware matures, so migration has to happen before then.
               </p>
               <Link href="/attack" className="btn-outline" style={{ width: "fit-content" }}>
                 Inspect Quantum Attack Mechanics <ArrowRight size={16} />
@@ -327,25 +327,25 @@ export default function Home() {
               {[
                 {
                   algo: "RSA-2048",
-                  qSec: "0 bits",
+                  qSec: "none, once such a computer exists",
                   status: "VULNERABLE",
                   color: "#ef4444",
                   glow: "rgba(239,68,68,0.15)",
                   items: [
-                    "Broken by Shor's Algorithm",
-                    "~4,000 logical qubits required",
-                    "Deprecated by NIST",
+                    "Breakable by Shor's on a large quantum computer",
+                    "No such computer exists today",
+                    "Deprecated by NIST after 2030",
                   ],
                 },
                 {
-                  algo: "CRYSTALS-Kyber-768",
-                  qSec: "184 bits",
+                  algo: "ML-KEM-768",
+                  qSec: "NIST category 3",
                   status: "QUANTUM SAFE",
                   color: "#22c55e",
                   glow: "rgba(34,197,94,0.15)",
                   items: [
                     "Based on Module-LWE hardness problem",
-                    "Immune to Shor's QFT period-finding",
+                    "No practical quantum attack is known",
                     "NIST FIPS 203 finalized August 2024",
                   ],
                 },
@@ -389,7 +389,7 @@ export default function Home() {
                       marginBottom: "10px",
                     }}
                   >
-                    Quantum Security Margin: {item.qSec}
+                    Quantum security: {item.qSec}
                   </div>
                   <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
                     {item.items.map((it) => (
@@ -658,7 +658,7 @@ export default function Home() {
           >
             Scan with a mobile phone, observe live payload interception, and evaluate post-quantum mitigation performance.
           </p>
-          <Link href="/live" className="btn-primary">
+          <Link href="/gateway" className="btn-primary">
             Open Live Interceptor <ArrowRight size={18} />
           </Link>
         </div>
@@ -673,7 +673,7 @@ export default function Home() {
           fontSize: "13px",
         }}
       >
-        QuantumShield — Powered by CRYSTALS-Kyber-768 (NIST FIPS 203) · Qiskit · Flask
+        QuantumShield — Powered by ML-KEM-768 (NIST FIPS 203) · Qiskit · Flask
       </footer>
     </div>
   );

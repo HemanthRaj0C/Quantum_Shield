@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quantumshield-proxy"
-version = "1.0.2"
+version = "2.0.0"
 authors = [
   { name="Hemanth", email="dev@quantumshield.io" },
 ]
-description = "Zero-code-change Post-Quantum Cryptography (ML-KEM-768 / Kyber) Reverse Proxy"
+description = "ML-KEM-768 reverse proxy for payment requests"
 readme = "README.md"
 requires-python = ">=3.9"
 classifiers = [
@@ -22,7 +22,6 @@ dependencies = [
     "flask-cors>=4.0.0",
     "liboqs-python>=0.10.0",
     "cryptography>=42.0.0",
-    "requests>=2.31.0",
 ]
 
 [tool.setuptools.packages.find]

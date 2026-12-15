@@ -17,6 +17,28 @@ from io import BytesIO
 import datetime
 
 
+ROADMAPS = {
+    "key-exchange": (
+        "TLS configuration, key exchange code, key storage and hardware security module support.",
+        "1. Enable hybrid key exchange beside the current one. 2. Measure size and delay. "
+        "3. Require it on payment routes. 4. Retire the classical-only option."),
+    "signature": (
+        "Certificates, signing services, verification code on every client, and key ceremonies.",
+        "1. List every place that signs or verifies. 2. Make verifiers accept both signatures. "
+        "3. Move signers to the new algorithm. 4. Stop accepting the old signature."),
+    "symmetric": (
+        "Key length settings and stored keys; data at rest may need re-encryption.",
+        "1. Issue 256-bit keys for new data. 2. Re-encrypt long-lived data. 3. Remove the shorter keys."),
+    "hash": (
+        "Code and protocols that compute or compare digests, and stored digests.",
+        "1. Stop creating new digests with the old function. 2. Re-hash or re-sign stored records. "
+        "3. Reject the old digests."),
+    "unknown": (
+        "Unknown until the algorithm has been identified.",
+        "Identify the algorithm and where it is used before planning any change."),
+}
+
+
 class MigrationWizard:
 
     def generate_plan(self, current_algorithm: str) -> dict:
@@ -27,79 +49,27 @@ class MigrationWizard:
         scanner = VulnerabilityScanner()
         scan_result = scanner.scan(current_algorithm)
 
-        steps = [
-            {
-                "step": 1,
-                "title": "Identify Vulnerable Algorithms",
-                "description": (
-                    f"Current algorithm: {current_algorithm}. "
-                    f"Risk level: {scan_result['risk_level']}. "
-                    f"Reason: {scan_result['reason']}"
-                ),
-                "status": "completed",
-            },
-            {
-                "step": 2,
-                "title": "Map to PQC Replacement",
-                "description": (
-                    f"Recommended replacement: {scan_result['recommended_replacement']}. "
-                    "Selected from NIST FIPS 203/204/205 finalized standards (August 2024). "
-                    "Replacement was chosen to match the security level of the current algorithm."
-                ),
-                "status": "completed",
-            },
-            {
-                "step": 3,
-                "title": "Estimate Migration Complexity",
-                "description": self._estimate_complexity(
-                    current_algorithm, scan_result["recommended_replacement"]
-                ),
-                "status": "completed",
-            },
-            {
-                "step": 4,
-                "title": "Generate Migration Roadmap",
-                "description": (
-                    "Phase 1: Deploy PQC alongside existing classical encryption (hybrid mode). "
-                    "Phase 2: Validate PQC performance in test environment with synthetic transactions. "
-                    "Phase 3: Migrate critical transaction paths first (UPI real-time payments). "
-                    "Phase 4: Deprecate classical algorithms across all systems after full validation."
-                ),
-                "status": "completed",
-            },
-            {
-                "step": 5,
-                "title": "Export Compliance Report",
-                "description": (
-                    "Migration plan documented and ready for export as PDF. "
-                    "Report includes vulnerability assessment, replacement rationale, "
-                    "complexity estimate, and phased roadmap for implementation "
-                    "and audit teams."
-                ),
-                "status": "completed",
-            },
+        replacement = scan_result["recommended_replacement"]
+        if not scan_result["action_required"]:
+            work = "No algorithm change is needed. Keep it in the inventory and watch NIST guidance."
+            roadmap = "Review at each yearly audit. Keep the algorithm replaceable by configuration."
+        else:
+            work, roadmap = ROADMAPS[scan_result["family"]]
+        texts = [
+            ("Assess the current algorithm",
+             f"{current_algorithm}: risk {scan_result['risk_level']}. {scan_result['reason']}"),
+            ("Choose the replacement", f"{replacement}."),
+            ("List the work involved", work),
+            ("Plan the roll-out", roadmap),
+            ("Export the report", "Download this assessment as a PDF for audit and implementation teams."),
         ]
-
         return {
             "current_algorithm": current_algorithm,
             "scan_result": scan_result,
-            "steps": steps,
+            "steps": [{"step": i, "title": t, "description": d}
+                      for i, (t, d) in enumerate(texts, 1)],
             "generated_at": datetime.datetime.now().isoformat(),
         }
-
-    def _estimate_complexity(self, current_algo: str, replacement: str) -> str:
-        high_complexity_markers = ["RSA", "ECDSA", "ECDH", "ECC", "DH"]
-        if any(h in current_algo.upper() for h in high_complexity_markers):
-            return (
-                "HIGH complexity — RSA/ECC replacement requires updating key exchange protocols, "
-                "certificate infrastructure, TLS configurations, and HSM firmware. "
-                "Estimated effort: 3–6 months for a mid-size financial system with 50+ services."
-            )
-        return (
-            "MEDIUM complexity — Hash algorithm or symmetric key size update. "
-            "Library-level change with minimal protocol impact. "
-            "Estimated effort: 2–4 weeks with standard testing and rollout."
-        )
 
     def export_pdf(self, plan: dict) -> bytes:
         """
@@ -155,7 +125,7 @@ class MigrationWizard:
         )
         story.append(Paragraph("Vulnerability Assessment", heading_style))
         scan = plan["scan_result"]
-        risk_color_hex = "#ef4444" if scan["risk_level"] == "HIGH" else ("#f97316" if scan["risk_level"] == "MEDIUM" else "#22c55e")
+        risk_color_hex = {"HIGH": "#ef4444", "MEDIUM": "#f97316", "LOW": "#22c55e"}.get(scan["risk_level"], "#64748b")
 
         cell_header_style = ParagraphStyle("CellHeader", fontName="Helvetica-Bold", fontSize=8.5, textColor=colors.white)
         cell_label_style = ParagraphStyle("CellLabel", fontName="Helvetica-Bold", fontSize=8.5, textColor=colors.HexColor("#334155"))
@@ -168,7 +138,7 @@ class MigrationWizard:
             [Paragraph("Risk Level", cell_label_style), Paragraph(str(scan["risk_level"]), cell_risk_style)],
             [Paragraph("Reason", cell_label_style), Paragraph(str(scan["reason"]), cell_value_style)],
             [Paragraph("Recommended Replacement", cell_label_style), Paragraph(str(scan["recommended_replacement"]), cell_value_style)],
-            [Paragraph("Action Required", cell_label_style), Paragraph("Yes — Immediate migration advised" if scan["action_required"] else "No — Algorithm is quantum-safe", cell_value_style)],
+            [Paragraph("Action Required", cell_label_style), Paragraph("Yes" if scan["action_required"] else "No", cell_value_style)],
         ]
         t = Table(assessment_data, colWidths=[45 * mm, 135 * mm])
         t.setStyle(TableStyle([
@@ -220,7 +190,7 @@ class MigrationWizard:
         )
         story.append(Paragraph(
             "Generated by QuantumShield — Post-Quantum Cryptography Migration Framework. "
-            "References: NIST FIPS 203 (Kyber), FIPS 204 (Dilithium), FIPS 205 (SPHINCS+) — August 2024.",
+            "References: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA), IR 8547.",
             footer_style,
         ))
 

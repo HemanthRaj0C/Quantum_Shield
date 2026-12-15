@@ -14,7 +14,11 @@ from classical_encryptor import ClassicalEncryptor
 from pqc_encryptor import PQCEncryptor
 from transaction_factory import load_transactions, serialize_transaction
 import statistics
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 import time
+
+
+KEYGEN_RUNS = 9
 
 
 class BenchmarkEngine:
@@ -29,9 +33,14 @@ class BenchmarkEngine:
         rsa_enc = ClassicalEncryptor()
         kyber_enc = PQCEncryptor()
 
-        # Key generation — measured separately, done once
-        rsa_keygen = rsa_enc.generate_keypair()
-        kyber_keygen = kyber_enc.generate_keypair()
+        # Key generation — one timing is mostly luck (RSA searches for random primes),
+        # so report the median of several.
+        def median_keygen(enc) -> dict:
+            runs = [enc.generate_keypair() for _ in range(KEYGEN_RUNS)]
+            return {**runs[-1], "key_gen_time_ms": statistics.median(r["key_gen_time_ms"] for r in runs)}
+
+        rsa_keygen = median_keygen(rsa_enc)
+        kyber_keygen = median_keygen(kyber_enc)
 
         rsa_metrics = {"encrypt_times": [], "decrypt_times": []}
         kyber_metrics = {"encap_times": [], "decap_times": []}
@@ -96,16 +105,18 @@ class BenchmarkEngine:
             "rsa": {
                 "algorithm": "RSA-2048",
                 "quantum_resistant": False,
-                "quantum_security_bits": 0,
+                "public_key_size_bytes": len(rsa_enc.public_key.public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)),
+                "ciphertext_size_bytes": rsa_result["ciphertext_size_bytes"],
                 "key_gen_time_ms": rsa_keygen["key_gen_time_ms"],
                 "key_size_bits": 2048,
                 "encryption": rsa_enc_stats,
                 "decryption": rsa_dec_stats,
             },
             "kyber": {
-                "algorithm": "CRYSTALS-Kyber-768",
+                "algorithm": "ML-KEM-768",
                 "quantum_resistant": True,
-                "quantum_security_bits": 184,
+                "nist_category": 3,
+                "ciphertext_size_bytes": kyber_result["ciphertext_size_bytes"],
                 "nist_standard": "FIPS 203",
                 "key_gen_time_ms": kyber_keygen["key_gen_time_ms"],
                 "public_key_size_bytes": kyber_keygen["public_key_size_bytes"],
@@ -113,65 +124,30 @@ class BenchmarkEngine:
                 "decapsulation": kyber_dec_stats,
             },
             "chart_data": [
-                {
-                    "metric": "Key Gen Time (ms)",
-                    "RSA-2048": rsa_keygen["key_gen_time_ms"],
-                    "CRYSTALS-Kyber-768": kyber_keygen["key_gen_time_ms"],
-                },
-                {
-                    "metric": "Encrypt/Encap (ms)",
-                    "RSA-2048": rsa_enc_stats["mean"],
-                    "CRYSTALS-Kyber-768": kyber_enc_stats["mean"],
-                },
-                {
-                    "metric": "Decrypt/Decap (ms)",
-                    "RSA-2048": rsa_dec_stats["mean"],
-                    "CRYSTALS-Kyber-768": kyber_dec_stats["mean"],
-                },
-                {
-                    "metric": "Quantum Security (bits)",
-                    "RSA-2048": 0,
-                    "CRYSTALS-Kyber-768": 184,
-                },
+                {"metric": f"Key generation (ms, median of {KEYGEN_RUNS})", "RSA-2048": rsa_keygen["key_gen_time_ms"],
+                 "ML-KEM-768": kyber_keygen["key_gen_time_ms"]},
+                {"metric": "Encrypt / encapsulate (ms)", "RSA-2048": rsa_enc_stats["mean"],
+                 "ML-KEM-768": kyber_enc_stats["mean"]},
+                {"metric": "Decrypt / decapsulate (ms)", "RSA-2048": rsa_dec_stats["mean"],
+                 "ML-KEM-768": kyber_dec_stats["mean"]},
             ],
-            "winner_summary": {
-                "key_gen": "CRYSTALS-Kyber-768",
-                "encryption": "CRYSTALS-Kyber-768",
-                "decryption": "CRYSTALS-Kyber-768",
-                "quantum_safety": "CRYSTALS-Kyber-768",
-                "overall": "CRYSTALS-Kyber-768 wins on all metrics",
+            "comparison": {
+                "key_gen": faster(rsa_keygen["key_gen_time_ms"], kyber_keygen["key_gen_time_ms"]),
+                "encryption": faster(rsa_enc_stats["mean"], kyber_enc_stats["mean"]),
+                "decryption": faster(rsa_dec_stats["mean"], kyber_dec_stats["mean"]),
             },
         }
 
 
-# ─── Self-test (uses n=10 for speed) ─────────────────────────────────────────
+def faster(rsa_ms: float, kem_ms: float) -> dict:
+    """Which side was faster in this run, and by how much."""
+    winner = "RSA-2048" if rsa_ms < kem_ms else "ML-KEM-768"
+    slow, quick = max(rsa_ms, kem_ms), min(rsa_ms, kem_ms)
+    times = round(slow / quick, 1) if quick > 0 else None
+    if times is not None and times < 1.1:  # too close to call on one run
+        return {"winner": "about the same", "times": None}
+    return {"winner": winner, "times": times}
+
 
 if __name__ == "__main__":
-    print("=" * 60)
-    print("  BENCHMARK ENGINE — Self-test (n=10 for speed)")
-    print("=" * 60)
-    print("\n⏳ Running benchmark...")
-
-    engine = BenchmarkEngine()
-    result = engine.run(n=10)
-
-    rsa = result["rsa"]
-    kyber = result["kyber"]
-
-    print(f"\n📊 Results for {result['n_transactions']} transactions")
-    print(f"   Total time: {result['total_benchmark_time_ms']} ms\n")
-
-    print(f"{'Metric':<28} {'RSA-2048':>12} {'Kyber-768':>14} {'Winner':>12}")
-    print("-" * 70)
-    print(f"{'Key Gen Time (ms)':<28} {rsa['key_gen_time_ms']:>12} {kyber['key_gen_time_ms']:>14} {'🟢 Kyber':>12}")
-    print(f"{'Mean Encrypt/Encap (ms)':<28} {rsa['encryption']['mean']:>12} {kyber['encapsulation']['mean']:>14} {'🟢 Kyber':>12}")
-    print(f"{'Mean Decrypt/Decap (ms)':<28} {rsa['decryption']['mean']:>12} {kyber['decapsulation']['mean']:>14} {'🟢 Kyber':>12}")
-    print(f"{'Quantum Security (bits)':<28} {'0 ❌':>12} {'184 ✅':>14} {'🟢 Kyber':>12}")
-    print(f"{'NIST Standard':<28} {'Deprecated':>12} {'FIPS 203':>14} {'🟢 Kyber':>12}")
-
-    assert len(result["chart_data"]) == 4
-    assert result["kyber"]["quantum_resistant"] is True
-    assert result["rsa"]["quantum_resistant"] is False
-    assert result["n_transactions"] == 10
-
-    print(f"\n✅ M9 complete — Benchmark Engine working correctly")
+    print(BenchmarkEngine().run(n=10)["comparison"])

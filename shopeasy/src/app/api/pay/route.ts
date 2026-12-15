@@ -1,103 +1,85 @@
+/**
+ * The merchant.
+ *   GET   a fresh demo RSA public key for one checkout
+ *         ?order=ID returns an accepted order, for the receipt page
+ *   POST  { envelope }  classical payment: decrypted here with the private key
+ *         { payment }   payment already opened by the QuantumShield proxy
+ */
+import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
-import crypto from "crypto";
+import { orderDescription, orderTotal, parseItems } from "@/lib/catalog";
+import { openClassical, type Envelope, type ToyPrivateKey } from "@/lib/envelope";
+import { generateToyKey } from "@/lib/toyRsa";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ShopEasy Demo RSA Configuration
-// ⚡ CHANGE THESE to test Shor's algorithm on different moduli:
-//
-//   p: 3,  q: 5  → N: 15   (classic Shor demo)
-//   p: 3,  q: 7  → N: 21
-//   p: 5,  q: 7  → N: 35
-//   p: 7,  q: 11 → N: 77   ← current
-//   p: 11, q: 13 → N: 143
-//
-// NOTE: The real RSA-2048 keypair below uses `modulusLength: 2048`.
-//       These p, q, N values are small demo numbers the attack page uses
-//       to run Shor's algorithm simulation (factoring real 2048-bit keys
-//       is still infeasible without millions of quantum qubits).
-// ─────────────────────────────────────────────────────────────────────────────
-export const DEMO_RSA_CONFIG = {
-  p: 503,
-  q: 509,
-  N: 256027,               // Modulus N = p × q
-  e: 65537,            // Standard RSA public exponent
-  modulusLength: 2048, // Real production RSA key size
-};
+// Kept on globalThis so that a development reload does not lose keys mid-checkout.
+const store = globalThis as typeof globalThis & { toyKeys?: Map<string, ToyPrivateKey>; orders?: Map<string, object> };
+const keys = (store.toyKeys ??= new Map());
+const orders = (store.orders ??= new Map());
 
-// RSA-2048 keypair — generated ONCE at server startup, reused for all requests
-const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
-  modulusLength: DEMO_RSA_CONFIG.modulusLength,
-  publicKeyEncoding: { type: "spki", format: "pem" },
-  privateKeyEncoding: { type: "pkcs8", format: "pem" },
-});
+const refuse = (error: string, status = 400) => NextResponse.json({ status: "FAILED", error }, { status });
 
-let orderCounter = 10000;
-
-// ─────────────────────────────────────────────────────────────────────────────
-// GET /api/pay
-// Returns ShopEasy's RSA-2048 public key (PEM) so the browser can encrypt
-// the payment payload client-side before sending to the proxy.
-// Also returns demo rsa_config so the attack page knows which N to factor.
-// ─────────────────────────────────────────────────────────────────────────────
-export async function GET() {
-  return NextResponse.json({
-    public_key_pem: publicKey,
-    rsa_config: {
-      p: DEMO_RSA_CONFIG.p,
-      q: DEMO_RSA_CONFIG.q,
-      N: DEMO_RSA_CONFIG.N,
-      e: DEMO_RSA_CONFIG.e,
-      bits: DEMO_RSA_CONFIG.modulusLength,
-    },
-  });
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// POST /api/pay
-// Called by the ShopEasy backend after receiving forwarded traffic from
-// the QuantumShield Reverse Proxy (port 8443).
-// Confirms order creation and returns order confirmation details.
-// ─────────────────────────────────────────────────────────────────────────────
-export async function POST(req: Request) {
-  const body = await req.json();
-
-  orderCounter++;
-  const orderId = body.order_id || `SE-${orderCounter}`;
-  const amount = body.amount || 2999;
-  const method = body.method || "card";
-  const encryptedHex = body.encrypted_hex || "";
-
-  return NextResponse.json({
-    status: "SUCCESS",
-    order_id: orderId,
-    amount: amount,
-    method: method,
-    merchant: "ShopEasy Store",
-    encrypted_hex: encryptedHex,
-    rsa_config: {
-      p: DEMO_RSA_CONFIG.p,
-      q: DEMO_RSA_CONFIG.q,
-      N: DEMO_RSA_CONFIG.N,
-      e: DEMO_RSA_CONFIG.e,
-      bits: DEMO_RSA_CONFIG.modulusLength,
-    },
-    timestamp: new Date().toISOString(),
-  });
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Decrypt utility — used for demo decryption verification only
-// In a real system, decryption happens on a Hardware Security Module (HSM).
-// ─────────────────────────────────────────────────────────────────────────────
-export function decryptPayload(encryptedHex: string): string | null {
-  try {
-    const encryptedBuffer = Buffer.from(encryptedHex, "hex");
-    const decrypted = crypto.privateDecrypt(
-      { key: privateKey, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING },
-      encryptedBuffer
-    );
-    return decrypted.toString("utf-8");
-  } catch {
-    return null;
+export async function GET(req: Request) {
+  const orderId = new URL(req.url).searchParams.get("order");
+  if (orderId !== null) {
+    const order = orders.get(orderId);
+    return order ? NextResponse.json(order) : refuse("No such order.", 404);
   }
+  const { kid, n, e, d } = generateToyKey();
+  keys.set(kid, { n, d });
+  if (keys.size > 500) keys.delete(keys.keys().next().value!);
+  return NextResponse.json({ mode: "classical", rsa: { kid, n, e } });
+}
+
+interface Payment {
+  method?: string;
+  items?: string;
+  amount?: number;
+  card_number?: string;
+  upi_id?: string;
+}
+
+export async function POST(req: Request) {
+  const body = (await req.json().catch(() => null)) as { envelope?: Envelope; payment?: Payment } | null;
+  let payment: Payment;
+
+  if (body?.envelope) {
+    const kid = body.envelope.rsa?.kid ?? "";
+    const key = keys.get(kid);
+    if (!key) return refuse("This payment key is unknown or already used.", 409);
+    try {
+      payment = openClassical(body.envelope, key) as Payment;
+    } catch {
+      return refuse("The payment could not be decrypted.");
+    }
+    keys.delete(kid); // one key, one payment: a replayed request is refused
+  } else if (body?.payment) {
+    payment = body.payment;
+  } else {
+    return refuse("No payment in the request.");
+  }
+
+  let lines;
+  try {
+    lines = parseItems(payment.items ?? "");
+  } catch {
+    return refuse("Unknown product in the order.");
+  }
+  const amount = orderTotal(lines);
+  if (payment.amount !== amount) return refuse("The amount does not match the price list.");
+  const hasDetails = payment.method === "upi" ? payment.upi_id?.includes("@") : /^[\d ]{13,23}$/.test(payment.card_number ?? "");
+  if (!hasDetails) return refuse("Payment details are missing or invalid.");
+
+  const order = {
+    status: "SUCCESS",
+    order_id: `SE-${randomBytes(4).toString("hex").toUpperCase()}`,
+    amount,
+    product: orderDescription(lines),
+    method: payment.method,
+    merchant: "ShopEasy Store",
+    timestamp: new Date().toISOString(),
+    decrypted_here: Boolean(body.envelope), // all the shop itself can know about how it arrived
+  };
+  orders.set(order.order_id, order);
+  if (orders.size > 500) orders.delete(orders.keys().next().value!);
+  return NextResponse.json(order);
 }

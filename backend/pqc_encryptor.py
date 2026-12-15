@@ -24,7 +24,7 @@ Quantum security basis:
   - RSA relies on integer factorization → broken by Shor's Algorithm
   - Kyber relies on Module-LWE (Learning With Errors) lattice problem
   - No known quantum algorithm solves LWE in polynomial time
-  - Kyber-768 provides 184 bits of quantum security
+  - ML-KEM-768 is NIST security category 3
 ──────────────────────────────────────────────────────────────────────────────
 """
 
@@ -35,7 +35,7 @@ import time
 class PQCEncryptor:
     """CRYSTALS-Kyber-768 KEM using liboqs (Open Quantum Safe project)."""
 
-    def __init__(self, algorithm: str = "Kyber768"):
+    def __init__(self, algorithm: str = "ML-KEM-768"):
         self.algorithm = algorithm
         self.public_key: bytes | None = None
         self.secret_key: bytes | None = None
@@ -58,7 +58,7 @@ class PQCEncryptor:
             "algorithm": self.algorithm,
             "nist_standard": "FIPS 203",
             "quantum_resistant": True,
-            "quantum_security_bits": 184,
+            "nist_category": 3,
         }
 
     def encapsulate(self) -> dict:
@@ -120,7 +120,7 @@ if __name__ == "__main__":
 
     print("=" * 60)
     print("  CRYSTALS-Kyber-768 — Post-Quantum KEM Demo")
-    print("  NIST FIPS 203 | Quantum Security: 184 bits")
+    print("  NIST FIPS 203 | NIST security category 3")
     print("=" * 60)
 
     print("\n🔑 Step 1: Key Generation")
@@ -130,7 +130,6 @@ if __name__ == "__main__":
     print(f"   Key gen time     : {keygen['key_gen_time_ms']} ms")
     print(f"   Public key size  : {keygen['public_key_size_bytes']} bytes")
     print(f"   Secret key size  : {keygen['secret_key_size_bytes']} bytes")
-    print(f"   Quantum security : {keygen['quantum_security_bits']} bits ✅")
     print(f"   Quantum safe     : {keygen['quantum_resistant']} ← Shor's Algorithm CANNOT break this")
     assert keygen["public_key_size_bytes"] == 1184
     assert keygen["quantum_resistant"] is True

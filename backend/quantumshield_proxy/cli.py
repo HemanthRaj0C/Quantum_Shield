@@ -4,7 +4,7 @@ import os
 
 def main():
     parser = argparse.ArgumentParser(
-        description="⚡ QuantumShield Reverse Proxy — Zero-Code-Change Post-Quantum Security (ML-KEM-768)"
+        description="⚡ QuantumShield Reverse Proxy — post-quantum key exchange for a payment app (ML-KEM-768)"
     )
     parser.add_argument(
         "--port", "-p",

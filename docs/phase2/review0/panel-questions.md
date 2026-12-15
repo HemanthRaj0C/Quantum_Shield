@@ -6,12 +6,12 @@ For the team only. Answer in your own words.
 
 That deck says things the code does not do. If asked, correct it plainly: "We tested it and found this; Phase II fixes it."
 
-| The July deck said | What the code actually does |
+| The July deck said | What we found (fixed on 2026-12-14 where noted) |
 |---|---|
-| Shor's runs live on payment data with an 8-qubit circuit | The app factors the demo key by trial division with a delay; the circuit (for N=15) is only drawn |
-| Kyber mode encrypts with AES-256-GCM | No AES is used; the data is XORed with the 32-byte secret, which can be broken |
-| Zero code changes in the merchant app | ShopEasy's checkout does the Kyber step itself |
-| About 50× faster key generation, with other fixed timings | Use the new measured values on slide 8 |
+| Shor's runs live on payment data with an 8-qubit circuit | Then: trial division with a delay. Now: Qiskit order-finding runs on the captured payment, 9 qubits, tiny keys only |
+| Kyber mode encrypts with AES-256-GCM | Then: XOR. Now fixed: AES-256-GCM with an HKDF-derived key |
+| Zero code changes in the merchant app | The checkout still does the encryption itself. Do not claim zero change |
+| About 50× faster key generation, with other fixed timings | Quote a number from a benchmark run on the day; it varies from run to run |
 | Live updates by Server-Sent Events | The page polls the server |
 | quantumshield-proxy is published on PyPI | Not verified. Check before repeating it |
 | Kyber gives 184 bits of quantum security | Say "NIST security category 3" |
@@ -21,8 +21,10 @@ That deck says things the code does not do. If asked, correct it plainly: "We te
 **Has RSA-2048 been broken?**
 No. No properly generated RSA-2048 key has been factored. What has changed is the estimate of the machine needed: about 20 million qubits (2019), under 1 million (2025), under 100,000 (2026 preprint, not yet peer reviewed). No such machine exists.
 
-**Your app's screen says "RSA-2048 broken by Shor's". Is that true?**
-No. The demo uses a tiny key (N = 256027), and the screen wording is wrong. The slide shows only the recovered data. Phase II corrects the screen.
+**Your Zeroth Review slide shows a different attack. What does the app do now?**
+It runs Shor's order-finding on a simulator against a tiny RSA key (N from 143 to 247) taken from the captured
+request, rebuilds the private key and decrypts the payment. Say also that ordinary trial division breaks keys
+this small: the point is the method, not the key size.
 
 **What exactly does NIST say?**
 NIST IR 8547 (final, October 2026): RSA-2048 and today's elliptic-curve methods are deprecated after 2030 and disallowed after 2035. Deprecated means still usable, but you accept the risk.

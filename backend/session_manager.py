@@ -1,54 +1,40 @@
-"""
-session_manager.py
-──────────────────────────────────────────────────────────────────────────────
-In-memory session manager for live QR-code payment demonstration.
+"""In-memory sessions that link the laptop dashboard to a phone over a QR code."""
 
-Allows mobile phones to submit payments via /pay/<session_id>, which are
-encrypted and attacked in real-time. The laptop dashboard (/live) polls for
-new transactions and renders live attack animations.
-──────────────────────────────────────────────────────────────────────────────
-"""
-
+import threading
 import uuid
-from typing import Dict, Any, List
+from collections import OrderedDict
+
+from channel_crypto import MODES
+
+MAX_SESSIONS = 200
+
 
 class SessionManager:
     def __init__(self):
-        # session_id -> { "session_id": str, "mode": str, "transactions": List[dict] }
-        self.sessions: Dict[str, Dict[str, Any]] = {}
+        self._sessions: OrderedDict[str, dict] = OrderedDict()
+        self._lock = threading.Lock()
 
-    def create_session(self) -> str:
-        session_id = f"QS-{uuid.uuid4().hex[:6].upper()}"
-        self.sessions[session_id] = {
-            "session_id": session_id,
-            "mode": "classical",  # default mode: classical RSA-2048
-            "transactions": [],
-            "created_at": str(uuid.uuid4()),
-        }
-        return session_id
+    def create_session(self) -> dict:
+        session = {"session_id": f"QS-{uuid.uuid4().hex[:8].upper()}", "mode": "classical", "transactions": []}
+        with self._lock:
+            self._sessions[session["session_id"]] = session
+            while len(self._sessions) > MAX_SESSIONS:
+                self._sessions.popitem(last=False)
+        return session
 
-    def get_session(self, session_id: str) -> Dict[str, Any]:
-        if session_id not in self.sessions:
-            # Auto-create if requested directly
-            self.sessions[session_id] = {
-                "session_id": session_id,
-                "mode": "classical",
-                "transactions": [],
-                "created_at": str(uuid.uuid4()),
-            }
-        return self.sessions[session_id]
+    def get_session(self, session_id: str) -> dict | None:
+        return self._sessions.get(session_id)
 
-    def set_mode(self, session_id: str, mode: str) -> bool:
-        if mode not in ["classical", "hybrid", "quantum_safe"]:
-            return False
-        session = self.get_session(session_id)
+    def set_mode(self, session: dict, mode: str) -> None:
+        if mode not in MODES:
+            raise ValueError("mode must be classical, hybrid or quantum_safe")
         session["mode"] = mode
-        return True
 
-    def add_transaction(self, session_id: str, txn_result: Dict[str, Any]) -> Dict[str, Any]:
-        session = self.get_session(session_id)
-        session["transactions"].append(txn_result)
-        return txn_result
+    def add_transaction(self, session: dict, record: dict) -> dict:
+        with self._lock:
+            record["session_tx_id"] = uuid.uuid4().hex
+            session["transactions"] = (session["transactions"] + [record])[-20:]
+        return record
 
-# Global singleton
+
 session_manager = SessionManager()

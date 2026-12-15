@@ -2,7 +2,7 @@
 QuantumShield Reverse Proxy
 ────────────────────────────
 Post-Quantum Cryptography (ML-KEM-768 / NIST FIPS 203) Reverse Proxy.
-Provides zero-code-change quantum security for web applications.
+The application's checkout seals each payment to the proxy's ML-KEM-768 key.
 """
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"

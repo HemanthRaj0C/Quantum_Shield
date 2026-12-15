@@ -1,3 +1,5 @@
+> **Outdated (July 2026).** Several statements below were never true or no longer are. See `docs/phase2/known-issues.md` for the current state.
+
 # 🛡️ QuantumShield Codebase Status Report
 
 **Generated:** July 29, 2026  

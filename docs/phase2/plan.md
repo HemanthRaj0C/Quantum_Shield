@@ -58,14 +58,14 @@ With teammates: after Group 1, Group 2 and Group 3 can run side by side.
 
 Only fix code that survives Phase II. Code that gets replaced is listed at the end.
 
-- [ ] Scanner: add `ECDSA-P256`, `ECDH-P256`, `CRYSTALS-Kyber-768`; never show UNKNOWN as safe (screen and PDF).
-- [ ] Benchmarks page: fix `NaN` and `( runs)`; separate time and security-bit charts; compute the winner and speed-up from the run.
-- [ ] Check "184 bits" against the Kyber specification and correct it everywhere.
-- [ ] Remove the `/live` links; replace fixed home page numbers.
-- [ ] Flask: `debug=False`; return 400 (not 500) for bad input.
-- [ ] Upgrade Next.js in both apps; clear lint errors.
-- [ ] Sample data: random record from `backend/data/mock_transactions.json`; use Luhn-valid test card numbers (the current default `4532 8910 3847 1234` is not).
-- [ ] ShopEasy: receipt shows the real product and order number; remove "256-Bit SSL" until Group 1 makes it true.
+- [x] Scanner: add `ECDSA-P256`, `ECDH-P256`, `CRYSTALS-Kyber-768`; never show UNKNOWN as safe (screen and PDF).
+- [x] Benchmarks page: fix `NaN` and `( runs)`; separate time and security-bit charts; compute the winner and speed-up from the run.
+- [x] Check "184 bits" against the Kyber specification and correct it everywhere.
+- [x] Remove the `/live` links; replace fixed home page numbers.
+- [x] Flask: `debug=False`; return 400 (not 500) for bad input.
+- [x] Upgrade Next.js in both apps; clear lint errors.
+- [x] Sample data: random record from `backend/data/mock_transactions.json`; use Luhn-valid test card numbers (the current default `4532 8910 3847 1234` is not).
+- [x] ShopEasy: receipt shows the real product and order number; remove "256-Bit SSL" until Group 1 makes it true.
 - [ ] ShopEasy: make sure one product costs more than ₹10,000 (needed in Group 3).
 
 **Done when:** every page loads with no wrong or placeholder value, and lint and both builds pass.
@@ -77,7 +77,7 @@ Only fix code that survives Phase II. Code that gets replaced is listed at the e
 - [ ] Event log: time, route, key exchange used (`r.TLS.CurveID`), result.
 - [ ] ShopEasy listens on `127.0.0.1` only, so nobody can go around the gateway.
 - [ ] Checkout: when opened through the gateway, send ordinary JSON to `/api/pay` on the same address. (Today it calls `localhost:8443`, which cannot work from a phone.) The old path stays until Group 2.
-- [ ] If the shop is down, the payment fails. Never invent an order.
+- [x] If the shop is down, the payment fails. Never invent an order.
 - [ ] Admin API: this machine only, with a password.
 - [ ] `scorecard/`: one command that prints pass or fail per attack.
 
@@ -87,11 +87,11 @@ Only fix code that survives Phase II. Code that gets replaced is listed at the e
 
 ## Group 2 — Real attack
 
-- [ ] Move `prototypes/shor_iter.py` into `backend/`; report `a`, `r`, qubits, attempts, time; replace the sleep and trial division.
-- [ ] Legacy checkout (the "before" shop): small RSA key chosen per run from 143, 187, 209, 221, 247; send only `N` and `e`; AES-GCM payload with the AES key RSA-encrypted 4 bits at a time. Only 143 has been timed.
+- [x] Move `prototypes/shor_iter.py` into `backend/`; report `a`, `r`, qubits, attempts, time; replace the sleep and trial division.
+- [x] Legacy checkout (the "before" shop): small RSA key chosen per run from 143, 187, 209, 221, 247; send only `N` and `e`; AES-GCM payload with the AES key RSA-encrypted 4 bits at a time. Only 143 has been timed.
 - [ ] Eavesdropper: a small TCP recorder that sits in front of either path and saves the raw bytes.
 - [ ] "Time Machine" page (replaces the scripted Gateway page): record, run Shor's, show what was recovered. For the protected recording, show there is no small key to factor.
-- [ ] Attack page: real ciphertext, real `N`, real circuit; stop saying "RSA-2048 broken".
+- [x] Attack page: real ciphertext, real `N`, real circuit; stop saying "RSA-2048 broken".
 
 **Scorecard rows:** record-then-crack recovers the card from the legacy path; the same recorder gets only TLS from the gateway path.
 
@@ -108,7 +108,7 @@ The phone page is served by the gateway, shows the amount and payee the gateway 
 - [ ] Reject, timeout (60 s) or bad signature: the shop never sees the payment.
 - [ ] Repeated payment: rejected as a duplicate.
 - [ ] "Infected browser" switch for the demo: a script that changes the amount before it is sent.
-- [ ] QR code generated locally (`qrcode.react` is already installed).
+- [x] QR code generated locally (`qrcode.react` is already installed).
 
 **Scorecard rows:** tampered after approval; replay; wrong key; timeout; many small payments; double-click gives one order.
 

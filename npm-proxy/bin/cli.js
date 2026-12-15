@@ -1,214 +1,134 @@
 #!/usr/bin/env node
-
 /**
- * ⚡ QuantumShield Node.js Reverse Proxy CLI
- * NIST FIPS 203 (ML-KEM-768 / CRYSTALS-Kyber)
+ * QuantumShield proxy for Node. Same routes and wire format as backend/proxy_server.py.
+ *
+ *   RSA_ONLY:  forwards the browser's envelope; the merchant holds the RSA key.
+ *   KYBER_PQC: opens the ML-KEM-768 envelope and forwards the payment.
  */
-
+const crypto = require('node:crypto');
 const express = require('express');
 const cors = require('cors');
-const http = require('http');
 const readlineSync = require('readline-sync');
-const { ml_kem768 } = require('@noble/post-quantum/ml-kem');
 
-// Parse command-line args
 const args = process.argv.slice(2);
-function getArg(flag, defaultVal) {
-  const idx = args.findIndex(a => a === flag || a === `-${flag[2]}`);
-  if (idx !== -1 && args[idx + 1]) return args[idx + 1];
-  return defaultVal;
+function getArg(flag, fallback) {
+  const i = args.findIndex((a) => a === flag || a === `-${flag[2]}`);
+  return i !== -1 && args[i + 1] ? args[i + 1] : fallback;
 }
 
 let port = parseInt(getArg('--port', '8443'), 10);
 let upstream = getArg('--upstream', 'http://localhost:3001');
-let mode = getArg('--mode', 'KYBER_PQC');
+let initialMode = getArg('--mode', 'KYBER_PQC');
 
-// Interactive Wizard if run without flags in interactive terminal
-if (process.stdin.isTTY && !args.some(a => a.startsWith('--') || a.startsWith('-'))) {
-  console.log('\n🌐 QuantumShield PQC Node Reverse Proxy — Setup Wizard');
-  console.log('──────────────────────────────────────────────────────');
-  const uIn = readlineSync.question(`Enter target upstream app URL [default: ${upstream}]: `);
-  if (uIn.trim()) upstream = uIn.trim();
-
-  const pIn = readlineSync.question(`Enter proxy listening port [default: ${port}]: `);
-  if (pIn.trim() && !isNaN(parseInt(pIn.trim()))) port = parseInt(pIn.trim(), 10);
-
-  const mIn = readlineSync.question('Select initial protection mode ([1] KYBER_PQC (Post-Quantum Safe) / [2] RSA_ONLY) [default: 1]: ');
-  if (mIn.trim() === '2' || mIn.trim().toLowerCase() === 'rsa') mode = 'RSA_ONLY';
-  console.log('');
+if (process.stdin.isTTY && args.length === 0) {
+  console.log('\nQuantumShield proxy setup');
+  upstream = readlineSync.question(`Upstream app URL [${upstream}]: `).trim() || upstream;
+  port = parseInt(readlineSync.question(`Listening port [${port}]: `).trim(), 10) || port;
+  const m = readlineSync.question('Mode: [1] KYBER_PQC  [2] RSA_ONLY  [1]: ').trim();
+  if (m === '2') initialMode = 'RSA_ONLY';
 }
 
-if (!upstream.startsWith('http://') && !upstream.startsWith('https://')) {
-  upstream = 'http://' + upstream;
-}
-const upstreamPayUrl = upstream.endsWith('/api/pay') ? upstream : `${upstream.replace(/\/$/, '')}/api/pay`;
+if (!/^https?:\/\//.test(upstream)) upstream = `http://${upstream}`;
+const payUrl = upstream.endsWith('/api/pay') ? upstream : `${upstream.replace(/\/$/, '')}/api/pay`;
+const dashboards = (process.env.DASHBOARD_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000').split(',');
+const MODES = ['RSA_ONLY', 'KYBER_PQC'];
 
-// Generate proxy's ML-KEM-768 keypair
-const keypair = ml_kem768.keygen(); // { publicKey, secretKey }
-const pubKeyHex = Buffer.from(keypair.publicKey).toString('hex');
+async function main() {
+  const { ml_kem768 } = await import('@noble/post-quantum/ml-kem.js');
+  const keys = ml_kem768.keygen();
+  const state = { mode: MODES.includes(initialMode) ? initialMode : 'KYBER_PQC', since: new Date().toISOString() };
+  const vault = [];
+  let counter = 1000;
 
-// Proxy Vault & Log
-const HARVEST_VAULT = [];
-const PROXY_STATE = { mode: mode, active_since: new Date().toISOString() };
+  const open = (env) => {
+    const label = Buffer.from(`quantumshield-v1:${env.mode}`);
+    const secret = ml_kem768.decapsulate(Buffer.from(env.kem.ct, 'hex'), keys.secretKey);
+    const key = Buffer.from(crypto.hkdfSync('sha256', secret, Buffer.alloc(0), label, 32));
+    const body = Buffer.from(env.ciphertext, 'hex');
+    const aes = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(env.nonce, 'hex'), { authTagLength: 16 });
+    aes.setAAD(label);
+    aes.setAuthTag(body.subarray(body.length - 16));
+    return JSON.parse(Buffer.concat([aes.update(body.subarray(0, body.length - 16)), aes.final()]).toString());
+  };
 
-const app = express();
-app.use(cors({ origin: '*' }));
-app.use(express.json({ limit: '10mb' }));
+  const app = express();
+  app.use(express.json({ limit: '64kb' }));
+  const anyOrigin = cors();
+  const dashboardOnly = cors({ origin: dashboards });
+  const localOnly = (req, res, next) => {
+    const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+    const origin = req.headers.origin;
+    if (!local || (origin && !dashboards.includes(origin))) {
+      return res.status(403).json({ error: 'control routes answer only to the dashboard on this machine' });
+    }
+    next();
+  };
 
-// Helper: XOR decrypt with shared secret
-function xorDecryptWithSecret(payloadHex, secretHex) {
-  const data = Buffer.from(payloadHex, 'hex');
-  const key = Buffer.from(secretHex, 'hex');
-  const out = Buffer.alloc(data.length);
-  for (let i = 0; i < data.length; i++) {
-    out[i] = data[i] ^ key[i % key.length];
-  }
-  return out.toString('utf-8');
-}
+  app.options(['/proxy/pay', '/api/proxy/pubkey', '/api/proxy/status'], anyOrigin);
+  app.options(['/api/proxy/activate', '/api/proxy/vault', '/api/proxy/vault/clear'], dashboardOnly);
 
-// ── Control & Status Endpoints ───────────────────────────────────────────────
-app.get('/api/proxy/status', (req, res) => {
-  res.json({
-    status: 'ACTIVE',
-    mode: PROXY_STATE.mode,
-    pqc_active: PROXY_STATE.mode === 'KYBER_PQC',
-    algorithm: 'ML-KEM-768',
-    nist_standard: 'NIST FIPS 203',
-    quantum_security_bits: 184,
-    listening_port: port,
-    upstream_target: upstreamPayUrl,
-    vault_item_count: HARVEST_VAULT.length,
-  });
-});
+  app.get('/api/proxy/status', anyOrigin, (req, res) => res.json({
+    service: 'QuantumShield proxy', port, mode: state.mode, pqc_active: state.mode === 'KYBER_PQC',
+    harvested_count: vault.length, active_since: state.since, upstream,
+  }));
 
-app.post('/api/proxy/activate', (req, res) => {
-  const newMode = req.body?.mode;
-  if (newMode === 'KYBER_PQC' || newMode === 'RSA_ONLY') {
-    PROXY_STATE.mode = newMode;
-  }
-  res.json({ status: 'SUCCESS', mode: PROXY_STATE.mode, pqc_active: PROXY_STATE.mode === 'KYBER_PQC' });
-});
+  app.get('/api/proxy/pubkey', anyOrigin, (req, res) => res.json({
+    mode: 'quantum_safe',
+    kem: { algorithm: 'ML-KEM-768', public_key: Buffer.from(keys.publicKey).toString('hex') },
+  }));
 
-app.get('/api/proxy/pubkey', (req, res) => {
-  res.json({
-    public_key_hex: pubKeyHex,
-    algorithm: 'ML-KEM-768',
-    public_key_size_bytes: keypair.publicKey.length,
-    note: 'Use this public key with ml_kem768.encapsulate(). Send kyber_ciphertext to /api/proxy/pay/kyber',
-  });
-});
-
-app.get('/api/proxy/vault', (req, res) => {
-  res.json({ count: HARVEST_VAULT.length, mode: PROXY_STATE.mode, vault: HARVEST_VAULT });
-});
-
-app.post('/api/proxy/vault/clear', (req, res) => {
-  HARVEST_VAULT.length = 0;
-  res.json({ status: 'CLEARED', message: 'Vault reset.' });
-});
-
-// ── Kyber Payment Handler ───────────────────────────────────────────────────
-app.post('/api/proxy/pay/kyber', async (req, res) => {
-  try {
-    const { kyber_ciphertext, kyber_encrypted_payload, amount, method, payment_summary } = req.body || {};
-    
-    // Decapsulate using ML-KEM-768 secret key
-    const ctBytes = new Uint8Array(Buffer.from(kyber_ciphertext, 'hex'));
-    const sharedSecret = ml_kem768.decapsulate(ctBytes, keypair.secretKey);
-    const sharedSecretHex = Buffer.from(sharedSecret).toString('hex');
-
-    // Decrypt XOR payload
-    const plaintext = xorDecryptWithSecret(kyber_encrypted_payload, sharedSecretHex);
-    const paymentData = JSON.parse(plaintext);
-
-    // Forward to upstream target
-    const forwardBody = JSON.stringify(paymentData);
-    const upstreamRes = await fetch(upstreamPayUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'User-Agent': 'QuantumShield-NodeProxy/1.0' },
-      body: forwardBody,
-    });
-    const merchantData = upstreamRes.ok ? await upstreamRes.json() : { order_id: `SE-NK${Date.now()}` };
-
+  app.post('/proxy/pay', anyOrigin, async (req, res) => {
+    const envelope = req.body?.envelope;
+    const protectedMode = state.mode === 'KYBER_PQC';
+    if (!envelope || typeof envelope.ciphertext !== 'string' || typeof envelope.nonce !== 'string') {
+      return res.status(400).json({ error: 'request is not a QuantumShield envelope' });
+    }
+    if (envelope.mode !== (protectedMode ? 'quantum_safe' : 'classical')) {
+      return res.status(409).json({ error: 'the protection mode changed; try the payment again' });
+    }
+    const wire = JSON.stringify(envelope);
     const record = {
-      id: `TX-${Date.now()}`,
-      timestamp: new Date().toLocaleTimeString(),
-      status: 'PROTECTED',
-      mode: 'KYBER-768 (PQC)',
-      algorithm: 'ML-KEM-768 (NIST FIPS 203)',
-      tx_hash: `0x${Buffer.from(kyber_ciphertext.slice(0, 32)).toString('hex')}`,
-      merchant: 'ShopEasy Store',
-      method: method || paymentData.method || 'card',
-      amount: amount || paymentData.amount || 2999,
-      kyber_ciphertext: kyber_ciphertext,
-      kyber_encrypted_payload: kyber_encrypted_payload,
-      raw_payload: { amount: amount || paymentData.amount, method: method || paymentData.method },
-      merchant_response: merchantData,
+      id: `TX-${++counter}`, timestamp: new Date().toLocaleString(),
+      mode: protectedMode ? 'ML-KEM-768' : 'Toy RSA', status: protectedMode ? 'PROTECTED' : 'EXPOSED',
+      delivered: false, tx_hash: `0x${crypto.createHash('sha256').update(wire).digest('hex')}`,
+      wire_bytes: wire.length, wire: envelope,
     };
-    HARVEST_VAULT.unshift(record);
+    vault.unshift(record);
+    vault.length = Math.min(vault.length, 100);
 
-    res.json({
-      status: 'SUCCESS',
-      order_id: merchantData.order_id || record.id,
-      amount: record.raw_payload.amount,
-      pqc_secured: true,
-      mode: 'KYBER-768 (PQC)',
-      tx_hash: record.tx_hash,
-      kyber_ciphertext_preview: `${kyber_ciphertext.slice(0, 64)}...`,
-    });
-  } catch (err) {
-    console.error('Proxy Error:', err);
-    res.status(400).json({ error: `Kyber proxy failed: ${err.message}` });
-  }
-});
+    let message;
+    try {
+      message = protectedMode ? { payment: open(envelope) } : { envelope };
+    } catch {
+      return res.status(400).json({ error: 'decryption failed: the data was altered or the key is wrong' });
+    }
+    try {
+      const reply = await fetch(payUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(message), signal: AbortSignal.timeout(10000),
+      });
+      const answer = reply.ok ? await reply.json() : null;
+      if (answer?.status !== 'SUCCESS' || !answer.order_id) throw new Error('not confirmed');
+      record.delivered = true;
+      res.json({ ...answer, mode: record.mode, pqc_secured: protectedMode, tx_hash: record.tx_hash, wire_bytes: record.wire_bytes });
+    } catch {
+      res.status(502).json({ error: 'the merchant did not confirm the payment' });
+    }
+  });
 
-// ── RSA Payment Handler ─────────────────────────────────────────────────────
-app.post('/proxy/pay', async (req, res) => {
-  try {
-    const data = req.body || {};
-    const forwardBody = JSON.stringify(data);
-    const upstreamRes = await fetch(upstreamPayUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'User-Agent': 'QuantumShield-NodeProxy/1.0' },
-      body: forwardBody,
-    });
-    const merchantData = upstreamRes.ok ? await upstreamRes.json() : { order_id: `SE-R${Date.now()}` };
+  app.post('/api/proxy/activate', dashboardOnly, localOnly, (req, res) => {
+    if (!MODES.includes(req.body?.mode)) return res.status(400).json({ error: 'mode must be RSA_ONLY or KYBER_PQC' });
+    state.mode = req.body.mode;
+    state.since = new Date().toISOString();
+    res.json({ status: 'SUCCESS', mode: state.mode, active_since: state.since });
+  });
+  app.get('/api/proxy/vault', dashboardOnly, localOnly, (req, res) => res.json({ total_harvested: vault.length, vault }));
+  app.post('/api/proxy/vault/clear', dashboardOnly, localOnly, (req, res) => {
+    vault.length = 0;
+    res.json({ status: 'CLEARED' });
+  });
 
-    const record = {
-      id: `TX-${Date.now()}`,
-      timestamp: new Date().toLocaleTimeString(),
-      status: PROXY_STATE.mode === 'KYBER_PQC' ? 'PROTECTED' : 'EXPOSED',
-      mode: PROXY_STATE.mode,
-      algorithm: PROXY_STATE.mode === 'KYBER_PQC' ? 'ML-KEM-768 (NIST FIPS 203)' : 'RSA-2048 (Classical)',
-      tx_hash: `0x${Buffer.from(data.rsa_encrypted_key || '0000').toString('hex')}`,
-      merchant: 'ShopEasy Store',
-      method: data.method || 'card',
-      amount: data.amount || 2999,
-      raw_payload: data,
-      merchant_response: merchantData,
-    };
-    HARVEST_VAULT.unshift(record);
+  app.listen(port, '0.0.0.0', () => console.log(`QuantumShield proxy on port ${port}, mode ${state.mode}, forwarding to ${payUrl}`));
+}
 
-    res.json({
-      status: 'SUCCESS',
-      order_id: merchantData.order_id || record.id,
-      amount: data.amount,
-      pqc_secured: PROXY_STATE.mode === 'KYBER_PQC',
-      mode: PROXY_STATE.mode,
-      tx_hash: record.tx_hash,
-    });
-  } catch (err) {
-    res.status(500).json({ error: `Proxy forwarding failed: ${err.message}` });
-  }
-});
-
-// Launch server
-app.listen(port, '0.0.0.0', () => {
-  console.log('=' .repeat(65));
-  console.log('⚡ QuantumShield PQC Node Reverse Proxy');
-  console.log(`   Listening on: http://0.0.0.0:${port}`);
-  console.log(`   Forwarding to: ${upstreamPayUrl}`);
-  console.log(`   Initial Mode: ${PROXY_STATE.mode}`);
-  console.log('   Standard: NIST FIPS 203 (ML-KEM-768)');
-  console.log('=' .repeat(65));
-});
+main();

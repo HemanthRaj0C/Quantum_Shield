@@ -4,79 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShoppingBag, ShieldCheck, Truck, RotateCcw, Star, ShoppingCart, Search, X, Plus, Minus, Trash2, ArrowRight, Headphones, Watch, Volume2, Keyboard } from "lucide-react";
-
-interface Product {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-  originalPrice: number;
-  rating: number;
-  reviews: number;
-  tag: string;
-  description: string;
-  iconGradient: string;
-  iconColor: string;
-}
+import { PRODUCTS, type Product } from "@/lib/catalog";
 
 interface CartItem extends Product {
   quantity: number;
 }
-
-const PRODUCTS: Product[] = [
-  {
-    id: "headphones",
-    name: "ShopEasy Pro Noise-Canceling Headphones",
-    category: "Audio",
-    price: 2999,
-    originalPrice: 5999,
-    rating: 4.9,
-    reviews: 1248,
-    tag: "BESTSELLER",
-    description: "Active noise cancellation with 40-hour battery life and spatial audio.",
-    iconGradient: "linear-gradient(135deg, #312e81 0%, #4f46e5 100%)",
-    iconColor: "#c7d2fe",
-  },
-  {
-    id: "smartwatch",
-    name: "QuantumShield Apex Smartwatch Ultra",
-    category: "Wearables",
-    price: 4499,
-    originalPrice: 8999,
-    rating: 4.8,
-    reviews: 856,
-    tag: "NEW RELEASE",
-    description: "AMOLED display, ECG monitoring, titanium bezel, 14-day battery.",
-    iconGradient: "linear-gradient(135deg, #134e4a 0%, #0f766e 100%)",
-    iconColor: "#99f6e4",
-  },
-  {
-    id: "speaker",
-    name: "SonicPulse Waterproof Bluetooth Speaker",
-    category: "Audio",
-    price: 1999,
-    originalPrice: 3999,
-    rating: 4.7,
-    reviews: 620,
-    tag: "POPULAR",
-    description: "360-degree sound, IPX7 waterproof rating, 24-hour playtime.",
-    iconGradient: "linear-gradient(135deg, #0c4a6e 0%, #0284c7 100%)",
-    iconColor: "#bae6fd",
-  },
-  {
-    id: "keyboard",
-    name: "CyberDesk Wireless Mechanical Keyboard",
-    category: "Accessories",
-    price: 3299,
-    originalPrice: 6499,
-    rating: 4.9,
-    reviews: 940,
-    tag: "TOP RATED",
-    description: "Hot-swappable RGB switches, CNC aluminum chassis, triple connectivity.",
-    iconGradient: "linear-gradient(135deg, #451a03 0%, #b45309 100%)",
-    iconColor: "#fde68a",
-  },
-];
 
 export default function ShopEasyHomePage() {
   const router = useRouter();
@@ -85,9 +17,7 @@ export default function ShopEasyHomePage() {
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
   
   // Real Cart Items State
-  const [cart, setCart] = useState<CartItem[]>([
-    { ...PRODUCTS[0], quantity: 1 } // Pre-fill with Headphones for quick demo
-  ]);
+  const [cart, setCart] = useState<CartItem[]>([]);
 
   const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const totalCartPrice = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -125,7 +55,8 @@ export default function ShopEasyHomePage() {
 
   function handleCheckout() {
     setIsCartOpen(false);
-    router.push(`/checkout?amount=${totalCartPrice}`);
+    if (cart.length === 0) return;
+    router.push(`/checkout?items=${cart.map((i) => `${i.id}:${i.quantity}`).join(",")}`);
   }
 
   const filteredProducts = PRODUCTS.filter((p) => {
@@ -281,7 +212,7 @@ export default function ShopEasyHomePage() {
                   <ShoppingCart size={14} /> Add to Cart
                 </button>
                 <Link
-                  href={`/checkout?product=${product.id}&amount=${product.price}`}
+                  href={`/checkout?items=${product.id}:1`}
                   className="btn-shopeasy"
                   style={{ padding: "10px", fontSize: "12px", textAlign: "center" }}
                 >
