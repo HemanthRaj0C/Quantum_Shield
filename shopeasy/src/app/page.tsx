@@ -1,9 +1,11 @@
 "use client";
 
+import Pill from "@/components/Pill";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShoppingBag, ShieldCheck, Truck, RotateCcw, Star, ShoppingCart, Search, X, Plus, Minus, Trash2, ArrowRight, Headphones, Watch, Volume2, Keyboard } from "lucide-react";
+import { Minus, Plus, Search, ShoppingCart, Trash2, X } from "lucide-react";
+import ProductIcon from "@/components/ProductIcon";
 import { PRODUCTS, type Product } from "@/lib/catalog";
 
 interface CartItem extends Product {
@@ -16,7 +18,6 @@ export default function ShopEasyHomePage() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
   
-  // Real Cart Items State
   const [cart, setCart] = useState<CartItem[]>([]);
 
   const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -66,302 +67,106 @@ export default function ShopEasyHomePage() {
   });
 
   return (
-    <div className="shopeasy-container" style={{ position: "relative" }}>
-      
-      {/* Top Banner / Store Header Controls */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "20px 0 24px", flexWrap: "wrap", gap: "16px" }}>
+    <main className="shop">
+      <section className="hero" onPointerMove={(e) => {
+        if (e.pointerType === "touch") return;
+        const box = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty("--px", String(((e.clientX - box.left) / box.width - 0.5) * 2));
+        e.currentTarget.style.setProperty("--py", String(((e.clientY - box.top) / box.height - 0.5) * 2));
+      }}>
         <div>
-          <h1 style={{ fontSize: "28px", fontWeight: 900, color: "#0f172a", margin: 0 }}>
-            ShopEasy Electronics & Gadgets
-          </h1>
-          <p style={{ color: "#64748b", fontSize: "14px", marginTop: "4px" }}>
-            Premium certified electronics delivered with fast express shipping across India.
-          </p>
+          <h1>Everyday electronics, made easy.</h1>
+          <p className="muted">Headphones, a watch, a speaker and a keyboard. Pay by card or UPI.</p>
+          <a href="#products" className="btn">Browse products</a>
         </div>
+        <div className="stage" aria-hidden>
+          <div className="float a"><ProductIcon id="headphones" size={96} /></div>
+          <div className="float b"><ProductIcon id="smartwatch" size={52} /></div>
+          <div className="float c"><ProductIcon id="speaker" size={56} /></div>
+        </div>
+      </section>
 
-        {/* Search & Cart Bar */}
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <div style={{ position: "relative" }}>
-            <Search size={16} color="#64748b" style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)" }} />
-            <input
-              type="text"
-              placeholder="Search products..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                padding: "10px 14px 10px 36px", borderRadius: "10px", border: "1px solid #cbd5e1",
-                background: "#ffffff", fontSize: "13px", outline: "none", width: "220px",
-              }}
-            />
-          </div>
-
-          {/* Cart Button Toggle */}
-          <button
-            onClick={() => setIsCartOpen(!isCartOpen)}
-            style={{
-              cursor: "pointer", background: "#ffffff", padding: "10px 16px", borderRadius: "10px",
-              border: "1px solid #cbd5e1", display: "flex", alignItems: "center", gap: "8px",
-              fontWeight: 700, fontSize: "14px", color: "#0f172a", transition: "all 0.2s ease",
-            }}
-          >
-            <ShoppingCart size={18} color="#4f46e5" />
-            <span>Cart</span>
-            <span style={{ background: "#4f46e5", color: "#fff", fontSize: "11px", fontWeight: 800, padding: "2px 8px", borderRadius: "10px" }}>
-              {totalCartCount}
-            </span>
+      <div id="products" className="row between" style={{ marginTop: 40, scrollMarginTop: 80 }}>
+        <h2>All products</h2>
+        <div className="row">
+          <label style={{ position: "relative" }}>
+            <Search size={16} style={{ position: "absolute", left: 12, top: 13, color: "var(--text-2)" }} />
+            <input className="input" type="search" aria-label="Search products" placeholder="Search products" value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)} style={{ paddingLeft: 36, width: 220 }} />
+          </label>
+          <button className="btn quiet" onClick={() => setIsCartOpen(true)}>
+            <ShoppingCart size={17} /> Cart <span key={totalCartCount} className="pop" style={{ color: "var(--accent)" }}>{totalCartCount}</span>
           </button>
         </div>
       </div>
 
-      {/* Category Filter Tabs */}
-      <div style={{ display: "flex", gap: "8px", marginBottom: "28px", borderBottom: "1px solid #e2e8f0", paddingBottom: "14px" }}>
+      <div className="tabs">
+        <Pill />
         {["All", "Audio", "Wearables", "Accessories"].map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setSelectedCategory(cat)}
-            className="category-tab"
-            style={{
-              background: selectedCategory === cat ? "#4f46e5" : "#f1f5f9",
-              color: selectedCategory === cat ? "#ffffff" : "#475569",
-            }}
-          >
-            {cat}
-          </button>
+          <button key={cat} aria-pressed={selectedCategory === cat} onClick={() => setSelectedCategory(cat)}>{cat}</button>
         ))}
       </div>
 
-      {/* Product Catalog Grid */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(270px, 1fr))", gap: "24px" }}>
-        {filteredProducts.map((product) => {
-          const ProductIcon =
-            product.id === "headphones" ? Headphones :
-            product.id === "smartwatch" ? Watch :
-            product.id === "speaker" ? Volume2 :
-            Keyboard;
-
-          return (
-          <div
-            key={product.id}
-            className="shopeasy-card product-card"
-            style={{ padding: "24px", display: "flex", flexDirection: "column", justifyContent: "space-between", position: "relative" }}
-          >
-            <div>
-              {/* Product Visual Box — gradient + icon */}
-              <div
-                className="product-image-box"
-                style={{ background: product.iconGradient, position: "relative" }}
-              >
-                <ProductIcon size={52} color={product.iconColor} strokeWidth={1.5} />
-                
-                {/* Tag Badge */}
-                <span style={{
-                  position: "absolute",
-                  top: "12px",
-                  right: "12px",
-                  background: "rgba(255, 255, 255, 0.9)",
-                  backdropFilter: "blur(4px)",
-                  color: "#1e1b4b",
-                  fontSize: "10px",
-                  fontWeight: 800,
-                  padding: "4px 10px",
-                  borderRadius: "20px",
-                  letterSpacing: "0.04em",
-                  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.15)",
-                  zIndex: 2,
-                }}>
-                  {product.tag}
-                </span>
-              </div>
-
-              {/* Product Info */}
-              <div style={{ display: "flex", alignItems: "center", gap: "4px", color: "#eab308", marginBottom: "6px" }}>
-                <Star size={14} fill="#eab308" />
-                <span style={{ fontSize: "12px", fontWeight: 700, color: "#0f172a" }}>{product.rating}</span>
-                <span style={{ fontSize: "12px", color: "#64748b" }}>({product.reviews})</span>
-              </div>
-
-              <h3 style={{ fontSize: "16px", fontWeight: 800, color: "#0f172a", marginBottom: "6px", lineHeight: "1.3" }}>
-                {product.name}
-              </h3>
-              <p style={{ fontSize: "12px", color: "#64748b", lineHeight: "1.5", marginBottom: "16px" }}>
-                {product.description}
-              </p>
+      {filteredProducts.length === 0 && <p className="muted">No product matches that search.</p>}
+      <div className="grid">
+        {filteredProducts.map((product) => (
+          <article key={product.id} data-glow className="product">
+            <div className="tile"><ProductIcon id={product.id} size={64} /></div>
+            <div style={{ flex: 1 }}>
+              <h3>{product.name}</h3>
+              <p className="muted small" style={{ marginTop: 4 }}>{product.description}</p>
             </div>
-
-            {/* Price & Action */}
-            <div>
-              <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginBottom: "14px" }}>
-                <span style={{ fontSize: "22px", fontWeight: 900, color: "#4f46e5" }}>₹{product.price.toLocaleString()}</span>
-                <span style={{ fontSize: "14px", color: "#94a3b8", textDecoration: "line-through" }}>₹{product.originalPrice.toLocaleString()}</span>
-                <span style={{ fontSize: "11px", fontWeight: 800, color: "#16a34a", background: "#dcfce7", padding: "2px 6px", borderRadius: "4px" }}>
-                  {Math.round((1 - product.price / product.originalPrice) * 100)}% OFF
-                </span>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
-                <button
-                  type="button"
-                  onClick={() => addToCart(product)}
-                  style={{
-                    padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1",
-                    background: "#ffffff", color: "#0f172a", fontWeight: 700, fontSize: "12px", cursor: "pointer",
-                    display: "flex", alignItems: "center", justifyContent: "center", gap: "6px",
-                    transition: "all 0.2s ease",
-                  }}
-                >
-                  <ShoppingCart size={14} /> Add to Cart
-                </button>
-                <Link
-                  href={`/checkout?items=${product.id}:1`}
-                  className="btn-shopeasy"
-                  style={{ padding: "10px", fontSize: "12px", textAlign: "center" }}
-                >
-                  Buy Now
-                </Link>
-              </div>
+            <p className="price">₹{product.price.toLocaleString("en-IN")}</p>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <button type="button" className="btn quiet" onClick={() => addToCart(product)}>Add to Cart</button>
+              <Link href={`/checkout?items=${product.id}:1`} className="btn">Buy Now</Link>
             </div>
-
-          </div>
-          );
-        })}
+          </article>
+        ))}
       </div>
 
-      {/* Trust Footer Banner */}
-      <div className="shopeasy-card" style={{ padding: "20px 30px", marginTop: "40px", display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "20px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <Truck size={24} color="#4f46e5" />
-          <div>
-            <h4 style={{ fontSize: "13px", fontWeight: 800, color: "#0f172a", margin: 0 }}>Free Express Shipping</h4>
-            <p style={{ fontSize: "11px", color: "#64748b", margin: "2px 0 0" }}>Dispatched within 24 hours</p>
-          </div>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <RotateCcw size={24} color="#4f46e5" />
-          <div>
-            <h4 style={{ fontSize: "13px", fontWeight: 800, color: "#0f172a", margin: 0 }}>7-Day Replacements</h4>
-            <p style={{ fontSize: "11px", color: "#64748b", margin: "2px 0 0" }}>Hassle-free return policy</p>
-          </div>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <ShieldCheck size={24} color="#4f46e5" />
-          <div>
-            <h4 style={{ fontSize: "13px", fontWeight: 800, color: "#0f172a", margin: 0 }}>Secure Payments</h4>
-            <p style={{ fontSize: "11px", color: "#64748b", margin: "2px 0 0" }}>Encrypted Checkout</p>
-          </div>
-        </div>
-      </div>
-
-      {/* ── SHOPPING CART SLIDE-OVER DRAWER MODAL ───────────────────────── */}
       {isCartOpen && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 100, display: "flex", justifyContent: "flex-end" }}>
-          {/* Backdrop */}
-          <div
-            onClick={() => setIsCartOpen(false)}
-            style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.5)", backdropFilter: "blur(4px)" }}
-          />
-
-          {/* Drawer Panel */}
-          <div
-            style={{
-              position: "relative", width: "100%", maxWidth: "420px", background: "#ffffff", height: "100%",
-              boxShadow: "-4px 0 24px rgba(0,0,0,0.15)", display: "flex", flexDirection: "column", justifyContent: "space-between", zIndex: 101,
-            }}
-          >
-            {/* Drawer Header */}
-            <div style={{ padding: "20px", borderBottom: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <ShoppingCart size={22} color="#4f46e5" />
-                <h3 style={{ fontSize: "18px", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                  Your Shopping Cart ({totalCartCount})
-                </h3>
-              </div>
-              <button
-                onClick={() => setIsCartOpen(false)}
-                style={{ background: "none", border: "none", cursor: "pointer", color: "#64748b" }}
-              >
-                <X size={20} />
-              </button>
+        <div className="drawer-wrap" onKeyDown={(e) => e.key === "Escape" && setIsCartOpen(false)}>
+          <div className="scrim" onClick={() => setIsCartOpen(false)} />
+          <aside className="drawer" role="dialog" aria-modal="true" aria-label="Your cart">
+            <div className="row between" style={{ padding: 20, borderBottom: "1px solid var(--line)" }}>
+              <h2>Your cart ({totalCartCount})</h2>
+              <button className="icon-btn" autoFocus aria-label="Close cart" onClick={() => setIsCartOpen(false)}><X size={16} /></button>
             </div>
 
-            {/* Cart Items List */}
-            <div style={{ padding: "20px", flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "16px" }}>
-              {cart.length === 0 ? (
-                <div style={{ textAlign: "center", padding: "40px 20px", color: "#64748b" }}>
-                  <ShoppingCart size={48} color="#cbd5e1" style={{ margin: "0 auto 12px" }} />
-                  <p style={{ fontWeight: 700, fontSize: "15px", color: "#0f172a" }}>Your cart is empty</p>
-                  <p style={{ fontSize: "13px" }}>Add items from the store catalog to proceed.</p>
-                </div>
-              ) : (
-                cart.map((item) => (
-                  <div key={item.id} style={{ display: "flex", gap: "12px", padding: "12px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0", alignItems: "center" }}>
-                    <div style={{ width: "48px", height: "48px", borderRadius: "10px", background: item.iconGradient, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                      {item.id === "headphones" ? <Headphones size={22} color={item.iconColor} strokeWidth={1.5} /> :
-                       item.id === "smartwatch"  ? <Watch       size={22} color={item.iconColor} strokeWidth={1.5} /> :
-                       item.id === "speaker"     ? <Volume2     size={22} color={item.iconColor} strokeWidth={1.5} /> :
-                                                   <Keyboard    size={22} color={item.iconColor} strokeWidth={1.5} />
-                      }
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <h4 style={{ fontSize: "13px", fontWeight: 800, color: "#0f172a", margin: 0, lineHeight: "1.3" }}>
-                        {item.name}
-                      </h4>
-                      <div style={{ fontSize: "13px", fontWeight: 800, color: "#4f46e5", marginTop: "2px" }}>
-                        ₹{item.price.toLocaleString()}
-                      </div>
-                      
-                      {/* Quantity Controls */}
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "6px" }}>
-                        <button
-                          onClick={() => updateQuantity(item.id, -1)}
-                          style={{ width: "22px", height: "22px", borderRadius: "4px", border: "1px solid #cbd5e1", background: "#ffffff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
-                        >
-                          <Minus size={12} />
-                        </button>
-                        <span style={{ fontSize: "12px", fontWeight: 800, color: "#0f172a" }}>{item.quantity}</span>
-                        <button
-                          onClick={() => updateQuantity(item.id, 1)}
-                          style={{ width: "22px", height: "22px", borderRadius: "4px", border: "1px solid #cbd5e1", background: "#ffffff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
-                        >
-                          <Plus size={12} />
-                        </button>
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={() => removeFromCart(item.id)}
-                      style={{ background: "none", border: "none", cursor: "pointer", color: "#ef4444", padding: "4px" }}
-                    >
-                      <Trash2 size={16} />
-                    </button>
+            <div className="stack" style={{ padding: 20, flex: 1, overflowY: "auto" }}>
+              {cart.length === 0 && <p className="muted">Your cart is empty. Add something from the shop.</p>}
+              {cart.map((item) => (
+                <div key={item.id} className="row" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}>
+                  <div className="tile" style={{ width: 56, height: 56, aspectRatio: "auto", background: "var(--surface-2)", flexShrink: 0 }}>
+                    <ProductIcon id={item.id} size={26} />
                   </div>
-                ))
-              )}
+                  <div style={{ flex: 1 }}>
+                    <h3 className="small">{item.name}</h3>
+                    <p className="muted small">₹{item.price.toLocaleString("en-IN")}</p>
+                    <div className="row" style={{ marginTop: 8 }}>
+                      <button className="icon-btn" aria-label={`One fewer ${item.name}`} onClick={() => updateQuantity(item.id, -1)}><Minus size={13} /></button>
+                      <span>{item.quantity}</span>
+                      <button className="icon-btn" aria-label={`One more ${item.name}`} onClick={() => updateQuantity(item.id, 1)}><Plus size={13} /></button>
+                    </div>
+                  </div>
+                  <button className="icon-btn" aria-label={`Remove ${item.name}`} onClick={() => removeFromCart(item.id)}><Trash2 size={14} /></button>
+                </div>
+              ))}
             </div>
 
-            {/* Cart Footer & Checkout Action */}
             {cart.length > 0 && (
-              <div style={{ padding: "20px", borderTop: "1px solid #e2e8f0", background: "#ffffff" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "16px", fontSize: "16px", fontWeight: 900, color: "#0f172a" }}>
-                  <span>Total Amount:</span>
-                  <span style={{ color: "#4f46e5" }}>₹{totalCartPrice.toLocaleString()}</span>
+              <div className="stack" style={{ padding: 20, borderTop: "1px solid var(--line)" }}>
+                <div className="row between">
+                  <span>Total</span>
+                  <span className="price">₹{totalCartPrice.toLocaleString("en-IN")}</span>
                 </div>
-
-                <button
-                  onClick={handleCheckout}
-                  className="btn-shopeasy"
-                  style={{ width: "100%", padding: "14px", fontSize: "15px", textAlign: "center" }}
-                >
-                  Proceed to Checkout <ArrowRight size={18} />
-                </button>
+                <button className="btn" onClick={handleCheckout}>Proceed to Checkout</button>
               </div>
             )}
-
-          </div>
+          </aside>
         </div>
       )}
-
-    </div>
+    </main>
   );
 }

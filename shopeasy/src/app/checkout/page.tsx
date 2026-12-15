@@ -1,11 +1,13 @@
 "use client";
 
+import Pill from "@/components/Pill";
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CreditCard, QrCode, Lock, ShieldCheck, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import ProductIcon from "@/components/ProductIcon";
 import Link from "next/link";
 import { seal, type PublicKey } from "@/lib/envelope";
-import { parseItems, orderTotal, orderDescription, type OrderLine } from "@/lib/catalog";
+import { parseItems, orderTotal, type OrderLine } from "@/lib/catalog";
 import { randomTestPayer } from "@/lib/testData";
 
 /** The proxy runs on the same host as the shop, on port 8443. */
@@ -30,7 +32,6 @@ function CheckoutContent() {
     lines = [];
   }
   const total = orderTotal(lines);
-  const productName = orderDescription(lines);
 
   const [method, setMethod] = useState<"card" | "upi">("card");
   const [loading, setLoading] = useState(false);
@@ -95,255 +96,79 @@ function CheckoutContent() {
 
   if (lines.length === 0) {
     return (
-      <div style={{ padding: "60px", textAlign: "center" }}>
-        <p style={{ marginBottom: "16px" }}>There is nothing to check out.</p>
-        <Link href="/" className="btn-shopeasy">Return to the store</Link>
-      </div>
+      <main className="shop stack" style={{ alignItems: "center" }}>
+        <p>There is nothing to check out.</p>
+        <Link href="/" className="btn">Return to the store</Link>
+      </main>
     );
   }
 
+  const field = (label: string, value: string, set: (v: string) => void, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <label className="field">
+      {label}
+      <input className="input" type="text" required value={value} onChange={(e) => set(e.target.value)} {...extra} />
+    </label>
+  );
+  const amount = `₹${total.toLocaleString("en-IN")}`;
+
   return (
-    <div className="shopeasy-container" style={{ maxWidth: "1000px" }}>
-      
-      {/* Header Banner */}
-      <div style={{ margin: "20px 0 28px" }}>
-        <h1 style={{ fontSize: "28px", fontWeight: 900, color: "#0f172a" }}>Checkout & Payment</h1>
-        <p style={{ color: "#64748b", fontSize: "14px", marginTop: "4px" }}>
-          Complete your purchase of <strong>{productName}</strong>.
-        </p>
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: "28px", alignItems: "start" }}>
-        
-        {/* LEFT: Payment Form */}
-        <div className="shopeasy-card" style={{ padding: "28px" }}>
-          
-          {/* Payment Method Selector */}
-          <div style={{ display: "flex", gap: "12px", marginBottom: "24px" }}>
-            <button
-              type="button"
-              onClick={() => setMethod("card")}
-              style={{
-                flex: 1, padding: "12px", borderRadius: "10px", fontWeight: 700, fontSize: "14px",
-                cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px",
-                border: `2px solid ${method === "card" ? "#4f46e5" : "#e2e8f0"}`,
-                background: method === "card" ? "#e0e7ff" : "#ffffff",
-                color: method === "card" ? "#4338ca" : "#64748b",
-              }}
-            >
-              <CreditCard size={18} /> Credit / Debit Card
-            </button>
-            <button
-              type="button"
-              onClick={() => setMethod("upi")}
-              style={{
-                flex: 1, padding: "12px", borderRadius: "10px", fontWeight: 700, fontSize: "14px",
-                cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px",
-                border: `2px solid ${method === "upi" ? "#4f46e5" : "#e2e8f0"}`,
-                background: method === "upi" ? "#e0e7ff" : "#ffffff",
-                color: method === "upi" ? "#4338ca" : "#64748b",
-              }}
-            >
-              <QrCode size={18} /> UPI / NetBanking
-            </button>
-          </div>
-
-          <form onSubmit={handlePayment} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-            
-            {/* Amount Field (Read-only) */}
-            <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569", textTransform: "uppercase" }}>
-                  Order Total Payable (₹)
-                </label>
-                <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 600, display: "flex", alignItems: "center", gap: "4px" }}>
-                  <Lock size={12} color="#16a34a" /> Locked Merchant Total
-                </span>
-              </div>
-              <input
-                type="text"
-                value={`₹ ${total.toLocaleString("en-IN")}`}
-                readOnly
-                style={{
-                  width: "100%", padding: "12px", borderRadius: "8px", marginTop: "6px",
-                  border: "1px solid #cbd5e1", background: "#f1f5f9", fontSize: "16px", fontWeight: 800, color: "#0f172a", outline: "none", cursor: "not-allowed",
-                }}
-              />
+    <main className="shop">
+      <h1 style={{ marginBottom: 24 }}>Checkout</h1>
+      <div className="checkout">
+        <section className="card">
+          <form onSubmit={handlePayment} className="stack">
+            <div className="tabs" style={{ marginTop: 0, marginBottom: 6 }}>
+              <Pill />
+              <button type="button" aria-pressed={method === "card"} onClick={() => setMethod("card")}>Credit / Debit Card</button>
+              <button type="button" aria-pressed={method === "upi"} onClick={() => setMethod("upi")}>UPI / NetBanking</button>
             </div>
 
             {method === "card" ? (
               <>
-                <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569", textTransform: "uppercase" }}>
-                    Cardholder Name
-                  </label>
-                  <input
-                    type="text"
-                    value={cardName}
-                    onChange={(e) => setCardName(e.target.value)}
-                    required
-                    style={{
-                      width: "100%", padding: "12px", borderRadius: "8px", marginTop: "6px",
-                      border: "1px solid #cbd5e1", background: "#ffffff", fontSize: "14px", outline: "none",
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569", textTransform: "uppercase" }}>
-                    Card Number
-                  </label>
-                  <input
-                    type="text"
-                    value={cardNumber}
-                    onChange={(e) => setCardNumber(e.target.value)}
-                    required
-                    style={{
-                      width: "100%", padding: "12px", borderRadius: "8px", marginTop: "6px",
-                      border: "1px solid #cbd5e1", background: "#ffffff", fontSize: "14px", fontFamily: "monospace", outline: "none",
-                    }}
-                  />
-                </div>
-
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-                  <div>
-                    <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569", textTransform: "uppercase" }}>
-                      Expiry (MM/YY)
-                    </label>
-                    <input
-                      type="text"
-                      value={cardExpiry}
-                      onChange={(e) => setCardExpiry(e.target.value)}
-                      required
-                      style={{
-                        width: "100%", padding: "12px", borderRadius: "8px", marginTop: "6px",
-                        border: "1px solid #cbd5e1", background: "#ffffff", fontSize: "14px", outline: "none",
-                      }}
-                    />
-                  </div>
-
-                  <div>
-                    <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569", textTransform: "uppercase" }}>
-                      CVV
-                    </label>
-                    <input
-                      type="password"
-                      maxLength={4}
-                      value={cardCvv}
-                      onChange={(e) => setCardCvv(e.target.value)}
-                      required
-                      style={{
-                        width: "100%", padding: "12px", borderRadius: "8px", marginTop: "6px",
-                        border: "1px solid #cbd5e1", background: "#ffffff", fontSize: "14px", fontFamily: "monospace", outline: "none",
-                      }}
-                    />
-                  </div>
+                {field("Name on card", cardName, setCardName)}
+                {field("Card number", cardNumber, setCardNumber, { inputMode: "numeric" })}
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                  {field("Expiry (MM/YY)", cardExpiry, setCardExpiry)}
+                  {field("CVV", cardCvv, setCardCvv, { type: "password", maxLength: 4 })}
                 </div>
               </>
             ) : (
-              <div>
-                <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569", textTransform: "uppercase" }}>
-                  Virtual Payment Address (VPA / UPI ID)
-                </label>
-                <input
-                  type="text"
-                  value={upiId}
-                  onChange={(e) => setUpiId(e.target.value)}
-                  required
-                  style={{
-                    width: "100%", padding: "12px", borderRadius: "8px", marginTop: "6px",
-                    border: "1px solid #cbd5e1", background: "#ffffff", fontSize: "14px", outline: "none",
-                  }}
-                />
-              </div>
+              field("UPI ID", upiId, setUpiId)
             )}
 
-            {/* Clean Commercial Payment Processing Banner */}
-            {loading && (
-              <div style={{ padding: "16px", borderRadius: "10px", background: "#e0e7ff", border: "1px solid #c7d2fe", color: "#4338ca", fontSize: "13px", fontWeight: 700, display: "flex", alignItems: "center", gap: "12px" }}>
-                <Loader2 size={20} style={{ animation: "spin 0.7s linear infinite", flexShrink: 0 }} />
-                <div>
-                  <div>Processing Payment...</div>
-                  <div style={{ fontSize: "11px", color: "#6366f1", fontWeight: 500, marginTop: "2px" }}>
-                    Please do not close or refresh this page.
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {error && (
-              <div style={{ padding: "12px", borderRadius: "8px", background: "#fef2f2", border: "1px solid #fecaca", color: "#dc2626", fontSize: "13px" }}>
-                ⚠️ {error}
-              </div>
-            )}
-
-            <button type="button" onClick={fillTestData} style={{ alignSelf: "flex-start", background: "none", border: "none", color: "#4f46e5", fontWeight: 700, fontSize: "12px", cursor: "pointer", padding: 0 }}>
-              Fill with new test data
+            <button type="button" className="link-btn" style={{ alignSelf: "flex-start" }} onClick={fillTestData}>Fill with new test data</button>
+            {error && <p role="alert" className="notice">{error}</p>}
+            <button type="submit" disabled={loading} className="btn">
+              {loading ? <><Loader2 size={17} className="spin" /> Processing payment</> : `Pay ${amount}`}
             </button>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-shopeasy"
-              style={{ marginTop: "12px", padding: "14px", fontSize: "16px" }}
-            >
-              {loading ? (
-                <><Loader2 size={18} style={{ animation: "spin 0.7s linear infinite" }} /> Processing...</>
-              ) : (
-                <><Lock size={18} /> Pay ₹{total.toLocaleString("en-IN")} Securely</>
-              )}
-            </button>
-
           </form>
-        </div>
+        </section>
 
-        {/* RIGHT: Order Summary Card */}
-        <div className="shopeasy-card" style={{ padding: "24px" }}>
-          <h3 style={{ fontSize: "18px", fontWeight: 800, color: "#0f172a", marginBottom: "16px" }}>Order Summary</h3>
-          
-          <div style={{ display: "flex", gap: "12px", marginBottom: "16px", paddingBottom: "16px", borderBottom: "1px solid #e2e8f0" }}>
-            <div style={{ width: "48px", height: "48px", borderRadius: "8px", background: "#e0e7ff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "24px" }}>
-              🛍️
+        <aside className="card stack">
+          <h2>Order summary</h2>
+          {lines.map((l) => (
+            <div key={l.product.id} className="row" style={{ flexWrap: "nowrap" }}>
+              <div className="tile" style={{ width: 48, height: 48, aspectRatio: "auto", background: "var(--surface-2)", flexShrink: 0 }}>
+                <ProductIcon id={l.product.id} size={22} />
+              </div>
+              <span className="small" style={{ flex: 1 }}>{l.quantity > 1 ? `${l.quantity} x ` : ""}{l.product.name}</span>
+              <span className="small">₹{(l.product.price * l.quantity).toLocaleString("en-IN")}</span>
             </div>
-            <div>
-              <p style={{ fontSize: "14px", fontWeight: 800, color: "#0f172a" }}>{productName}</p>
-              <p style={{ fontSize: "12px", color: "#64748b" }}>{lines.reduce((n, l) => n + l.quantity, 0)} item(s)</p>
-            </div>
+          ))}
+          <div className="row between" style={{ paddingTop: 14, borderTop: "1px solid var(--line)" }}>
+            <span>Total, taxes and shipping included</span>
+            <span className="price">{amount}</span>
           </div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "13px", color: "#475569" }}>
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>Subtotal:</span>
-              <span style={{ fontWeight: 700 }}>₹{total.toLocaleString("en-IN")}</span>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>Shipping Fee:</span>
-              <span style={{ color: "#16a34a", fontWeight: 700 }}>FREE</span>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>Taxes & GST:</span>
-              <span>Included</span>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "16px", fontWeight: 900, color: "#0f172a", paddingTop: "12px", borderTop: "1px solid #e2e8f0" }}>
-              <span>Total Payable:</span>
-              <span style={{ color: "#4f46e5" }}>₹{total.toLocaleString("en-IN")}</span>
-            </div>
-          </div>
-
-          <div style={{ marginTop: "20px", padding: "12px", borderRadius: "8px", background: "#f8fafc", border: "1px solid #e2e8f0", fontSize: "12px", color: "#64748b", display: "flex", alignItems: "center", gap: "8px" }}>
-            <ShieldCheck size={18} color="#16a34a" />
-            <span>Payment details are encrypted in your browser before they are sent. Test data only.</span>
-          </div>
-        </div>
-
+          <p className="muted small">Payment details are encrypted in your browser before they are sent. Test data only.</p>
+        </aside>
       </div>
-    </div>
+    </main>
   );
 }
 
 export default function ShopEasyCheckoutPage() {
   return (
-    <Suspense fallback={<div style={{ padding: "40px", textAlign: "center" }}>Loading checkout...</div>}>
+    <Suspense fallback={<p className="shop muted">Loading checkout</p>}>
       <CheckoutContent />
     </Suspense>
   );
